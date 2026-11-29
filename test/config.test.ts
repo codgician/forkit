@@ -96,6 +96,16 @@ describe("loadConfig", () => {
 		expect(track.match.test("v1.95.0-dev.2")).toBe(false);
 	});
 
+	test("manages only my-mrchromebox in the shared edk2 fork", async () => {
+		const config = await loadConfig("repositories/codgician/edk2/forkit.yaml");
+		expect(config.upstream.repository).toBe("MrChromebox/edk2");
+		expect(config.branches.map((branch) => branch.name)).toEqual(["my-mrchromebox"]);
+		const target = config.branches[0]!;
+		expect(target.track).toEqual({ kind: "branch", branch: "uefipayload_2608" });
+		expect(target.contributions).toEqual([]);
+		expect(target.onConflict).toBe("fail");
+	});
+
 	test("resolves the branch-based proxmox config", async () => {
 		const config = await loadConfig("repositories/codgician/proxmox-nixos/forkit.yaml");
 		const my = config.branches.find((branch) => branch.name === "my");
@@ -186,6 +196,7 @@ describe("discoverConfigFiles", () => {
 	test("finds every managed repository config", async () => {
 		expect(await discoverConfigFiles(".")).toEqual([
 			"repositories/codgician/coreboot/forkit.yaml",
+			"repositories/codgician/edk2/forkit.yaml",
 			"repositories/codgician/litellm/forkit.yaml",
 			"repositories/codgician/proxmox-nixos/forkit.yaml",
 			"repositories/codgician/redrix-ec/forkit.yaml",

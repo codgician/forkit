@@ -1,0 +1,21 @@
+# GitHub allows one fork per network per account, and MrChromebox/edk2 shares
+# the tianocore/edk2 network with codgician/edk2. MrChromebox payload work
+# therefore lives here, next to unrelated hand-maintained branches.
+#
+# Only `my-mrchromebox` is managed. `sky1` (the default branch, Orion O6 work
+# consumed by codgician/edk2-cix) and the other existing branches are
+# intentionally unmanaged; forkit never touches them.
+fork: codgician/edk2
+
+upstream:
+  repository: MrChromebox/edk2
+  # The payload branch MrChromebox coreboot `next` selects through
+  # CONFIG_EDK2_TAG_OR_REV.
+  branch: uefipayload_2608
+
+branches:
+  my-mrchromebox:
+    track:
+      branch: uefipayload_2608
+    contributions: []
+    on_conflict: fail
