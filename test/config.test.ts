@@ -102,7 +102,14 @@ describe("loadConfig", () => {
 		expect(config.branches.map((branch) => branch.name)).toEqual(["my-mrchromebox"]);
 		const target = config.branches[0]!;
 		expect(target.track).toEqual({ kind: "branch", branch: "uefipayload_2608" });
-		expect(target.contributions).toEqual([]);
+		expect(target.contributions).toEqual([
+			{
+				type: "branch",
+				name: "mrchromebox/cr50-tpm",
+				base: "7b08bcafb3e46df1a8164780efc3c687512eff88",
+				cleanup: "manual",
+			},
+		]);
 		expect(target.onConflict).toBe("fail");
 	});
 

@@ -17,5 +17,9 @@ branches:
   my-mrchromebox:
     track:
       branch: uefipayload_2608
-    contributions: []
+    contributions:
+      - type: branch
+        name: mrchromebox/cr50-tpm
+        base: 7b08bcafb3e46df1a8164780efc3c687512eff88
+        cleanup: manual
     on_conflict: fail
