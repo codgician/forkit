@@ -12,5 +12,10 @@ branches:
   my:
     track:
       branch: next
-    contributions: []
+    # Permanent downstream board configuration, based on MrChromebox next.
+    contributions:
+      - type: branch
+        name: patches/redrix-config
+        base: 5565dece66349f17fe774d9eb81c53b3a2316e43
+        cleanup: manual
     on_conflict: fail
