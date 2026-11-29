@@ -57,9 +57,9 @@ describe("loadConfig", () => {
 		expect(main?.container).toBeUndefined();
 
 		const my = config.branches.find((b) => b.name === "my");
-		expect(my?.track).toMatchObject({ kind: "releases", prerelease: "exclude" });
+		expect(my?.track).toEqual({ kind: "branch", branch: "main" });
 		expect(my?.container?.image).toBe("ghcr.io/codgician/litellm");
-		expect(my?.container?.dockerfile).toBe("Dockerfile");
+		expect(my?.container?.dockerfile).toBe("litellm/deploy/docker/Dockerfile");
 		// One tag, both architectures.
 		expect(my?.container?.platforms).toEqual(["linux/amd64", "linux/arm64"]);
 		expect(my?.container?.smoke?.entrypoint).toBe("litellm");
@@ -84,7 +84,10 @@ describe("loadConfig", () => {
 	});
 
 	test("release match compiles to a regex that selects stable tags only", async () => {
-		const config = await loadConfig("repositories/codgician/litellm/forkit.yaml");
+		const path = await writeConfig(
+			`${BASE}  my:\n    track:\n      releases:\n        prerelease: false\n        match: '^v[0-9]+\\.[0-9]+\\.[0-9]+$'\n`,
+		);
+		const config = await loadConfig(path);
 		const track = config.branches.find((b) => b.name === "my")?.track;
 		if (track?.kind !== "releases" || !track.match) throw new Error("expected a release matcher");
 
