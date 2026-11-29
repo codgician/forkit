@@ -12,8 +12,12 @@ branches:
   my:
     track:
       branch: next
-    # Permanent downstream board configuration, based on MrChromebox next.
+    # Permanent downstream patches, based on MrChromebox next.
     contributions:
+      - type: branch
+        name: patches/edk2-cr50-tpm
+        base: 5565dece66349f17fe774d9eb81c53b3a2316e43
+        cleanup: manual
       - type: branch
         name: patches/redrix-config
         base: 5565dece66349f17fe774d9eb81c53b3a2316e43
