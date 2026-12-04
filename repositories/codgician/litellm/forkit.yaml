@@ -24,6 +24,8 @@ branches:
     contributions:
       - type: branch
         name: litellm_configurable_copilot_headers
+      - type: pr
+        number: 56284
     # Generated branch: a resolution here is private to this fork, so the
     # resolver is allowed to attempt one.
     on_conflict: ai
