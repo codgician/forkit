@@ -22,8 +22,6 @@ branches:
     track:
       branch: main
     contributions:
-      - type: branch
-        name: litellm_configurable_copilot_headers
       - type: pr
         number: 56284
       - type: pr
