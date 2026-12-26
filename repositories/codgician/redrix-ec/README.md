@@ -10,12 +10,13 @@ commit with these independent patches, in order:
 | `patches/mkbp-sci-mask` | acd407/chrome-ec `13bf68370e`, local `359396b4d4`, plus local mkbp2 correction | Add MKBP to the SCI mask at initialization and resume using `EC_HOST_EVENT_MASK`, preserving the other mask bits. |
 | `patches/backlight-sysjump` | acd407/chrome-ec `17553c9cf6b8b67fecebb2a76378a5ce6e64a68f` | Restore backlight driver registration after an awake sysjump without resetting PWM hardware. |
 | `patches/charge-limit-race` | local `406f3a8c07` | Keep the charger from staying at the PD standby input limit after a contract, and add a host test for the race. |
+| `patches/dedicated-pch-wake` | MrChromebox/chrome-ec `063d66e012cd`, Redrix part | Wake the AP through the dedicated PCH wake pin, which MrChromebox coreboot 2612 and later require. |
 
 The first three patches are based on official commit
 `b5f7b64a1d8f86b82f8e1ea6290d97a2dedea12d`. Their combined runtime diff is
 three C files, 52 additions and 8 deletions. That inventory comes from the
 existing local `PATCHES.md` and its reviewed `runtime-vs-upstream.patch`.
-`patches/charge-limit-race` is based on `ec-legacy` commit
+The other two are based on `ec-legacy` commit
 `a77dcacd49df71c8aa262be1a34b45f1050d41fa`.
 The USB-PD AP-mode-entry override is excluded, as it was excluded from mkbp2.
 

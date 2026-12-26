@@ -26,7 +26,7 @@ describe("loadConfig", () => {
 		expect(config.upstream.repository).toBeUndefined();
 		const my = config.branches.find((branch) => branch.name === "my")!;
 		expect(my.track).toEqual({ kind: "branch", branch: "ec-legacy" });
-		expect(my.contributions).toHaveLength(4);
+		expect(my.contributions).toHaveLength(5);
 		expect(my.validation?.timeout_minutes).toBe(60);
 	});
 
