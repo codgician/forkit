@@ -12,7 +12,7 @@ branches:
   my:
     track:
       branch: ec-legacy
-    # Independent patches based on the official R151 firmware source.
+    # Independent patches based on official firmware source.
     # These are permanent downstream patches, not upstream review requests.
     contributions:
       - type: branch
@@ -26,6 +26,10 @@ branches:
       - type: branch
         name: patches/backlight-sysjump
         base: b5f7b64a1d8f86b82f8e1ea6290d97a2dedea12d
+        cleanup: manual
+      - type: branch
+        name: patches/charge-limit-race
+        base: a77dcacd49df71c8aa262be1a34b45f1050d41fa
         cleanup: manual
     on_conflict: fail
     validation:
