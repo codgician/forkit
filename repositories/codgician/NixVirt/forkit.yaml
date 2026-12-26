@@ -1,0 +1,24 @@
+# Forkit configuration for codgician/NixVirt.
+#
+# my tracks upstream master and carries support for aarch64-linux hosts, which
+# codgician/serenitea-pot consumes.
+
+fork: codgician/NixVirt
+
+upstream:
+  repository: AshleyYakeley/NixVirt
+  branch: master
+
+branches:
+  my:
+    track:
+      branch: master
+    contributions:
+      # The first commit of AshleyYakeley/NixVirt#116. The pull request also
+      # changes CI, which forkit refuses to push, so it cannot be listed itself.
+      # Once it is merged, composition fails here: remove this entry then.
+      - type: branch
+        name: patches/aarch64-linux
+        cleanup: manual
+    # On a conflict the pull request needs a rebase too.
+    on_conflict: fail

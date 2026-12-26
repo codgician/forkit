@@ -202,6 +202,7 @@ describe("loadConfig", () => {
 describe("discoverConfigFiles", () => {
 	test("finds every managed repository config", async () => {
 		expect(await discoverConfigFiles(".")).toEqual([
+			"repositories/codgician/NixVirt/forkit.yaml",
 			"repositories/codgician/coreboot/forkit.yaml",
 			"repositories/codgician/edk2/forkit.yaml",
 			"repositories/codgician/litellm/forkit.yaml",
