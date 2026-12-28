@@ -244,5 +244,6 @@ test("an image is checked as it was built, not as the sources promise", async ()
 	expect(heard.maintainer[4]).toContain("demo-greeting: no hello");
 	const outcome = await Bun.file(join(root, "work/demo/outcome.json")).json();
 	expect(outcome.image).toBe(`forkit.invalid/demo:my-${outcome.commit.slice(0, 8)}`);
-	await $`docker rmi --force ${outcome.image}`.quiet().nothrow();
+	const built = (await $`docker images --quiet forkit.invalid/demo`.text()).trim().split("\n");
+	await $`docker rmi --force ${built}`.quiet();
 });
