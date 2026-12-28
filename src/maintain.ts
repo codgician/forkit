@@ -100,7 +100,7 @@ export async function maintain(root: string, fork: Fork, settings: Settings, wor
 }
 
 function firstTask({ fork, surroundings }: Run): string {
-	const goesOut = fork.image ? `inside the image that is built from \`${fork.image.dockerfile}\` in the candidate. That image is what goes out` : "on a fresh copy";
+	const goesOut = fork.image ? `inside the image that is what goes out. It is built from \`${fork.image.dockerfile}\` in the candidate, which you cannot do here` : "on a fresh copy";
 	return `Bring ${fork.repository} up to date.
 
 ${surroundings} \`candidate\` starts at the upstream tip. Leave the next release on it, committed.

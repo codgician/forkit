@@ -8,7 +8,7 @@ Copilot chat models that reason receive the caller's `reasoning_effort` unchange
 
 ## litellm-deployment-model
 
-Requests name the deployment's own model to the provider on every route, even when `model_alias_map` has that name as a key. Callers can use either name.
+Deployments are configured as `<provider>/<model>`, and `model_alias_map` maps other spellings of a model to its public name. A deployment's own `<model>` can be one of those spellings. Requests still name it to the provider unchanged, on every route, and callers can use either name.
 
 ## litellm-copilot-client-headers
 
