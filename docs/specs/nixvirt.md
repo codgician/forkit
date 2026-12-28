@@ -8,4 +8,4 @@ An aarch64-linux NixOS host can enable `virtualisation.libvirt` from `nixosModul
 
 Upstream uses x86_64-linux builds everywhere, so on an Arm host `nixvirt.service` gets a script that cannot run.
 
-- Upstream: offered in https://github.com/AshleyYakeley/NixVirt/pull/116. Its changes to CI stay out of `my`.
+- Upstream: offered in https://github.com/AshleyYakeley/NixVirt/pull/116. Its changes to workflows stay out of `my`.

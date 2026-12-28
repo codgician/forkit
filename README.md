@@ -4,7 +4,7 @@ I often change software that others write. Some of my changes go upstream as pul
 
 > `my` = what it follows upstream + my patches that are not in there yet
 
-This repository remembers what each patch is for. Every day an agent moves the patches onto the new upstream, resolves conflicts so that each patch still does what it is for, and drops those that upstream has.
+This repository remembers what each patch is for. Every day an agent moves the patches onto the new upstream, resolves conflicts so that each patch still does what it is for, and drops those that upstream has. When one of my pull requests conflicts, it is resolved in the same way.
 
 - [`docs/specs`](docs/specs) has a file for each fork and a section for each patch: what it is for, and whether I offered it upstream.
 - The table in [`duty.yml`](.github/workflows/duty.yml) says what each `my` follows: a branch, or the latest release. Nothing else can be written to.

@@ -11,15 +11,16 @@ Make each `my` match these two again. For that, find out what has changed upstre
 - **Carry nothing that is not needed.** When what `my` follows has a patch, or does the same by itself, leave the patch out, and propose to remove its section and its check.
 - **Carry nothing that is not on file.** Each patch is one commit, `<section>: <what it does>`. Others are refused. If you find a fault in upstream that no section covers, tell the owner, who decides whether to carry a patch for it.
 - **Add what is missing.** A section that neither `my` nor upstream fulfils is a patch to write.
+- **Keep a patch that is offered the same as its pull request.** Its commit has everything that the pull request changes except workflows, moved to the new upstream, and its message ends with `Pull-request-head: <commit>`, the head of the pull request that it contains. When the pull request conflicts, the workflow resolves that with the files of this commit. A fix of yours is another commit of the same section, and a suggestion to the owner for the pull request. `@compass pull-request-conflicts`
 
 How they really use all this is public: [serenitea-pot](https://github.com/codgician/serenitea-pot) configures their servers. Look there before you decide whether something matters.
 
-`notes/` is your memory. You will not remember this session, so leave there what the next one should know, and remove what is no longer true. The last run of `.github/workflows/duty.yml` shows whether your last release went out. This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. Do not ask or propose again what is still open there.
+`notes/` is your memory. You will not remember this session, so leave there what the next one should know, and remove what is no longer true. The last run of `.github/workflows/duty.yml` shows whether your last release went out, and warns about pull requests that still conflict. This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. Do not ask or propose again what is still open there.
 
 ## What is theirs
 
 - **What is needed and decided.** `docs/`, `checks/`, `harness/`, this file and the workflow. If one of them is wrong or in the way, change it: your change becomes a proposal that they decide on.
-- **Their name.** Write nothing to upstream projects. When one of their pull requests needs something, such as a rebase or an answer, prepare it and hand it over.
+- **Their name.** Write nothing to upstream projects. When one of their pull requests needs more than a conflict resolved, such as an answer, prepare it and hand it over.
 - **What cannot be undone.** They flash firmware themselves.
 
 ## How things get out

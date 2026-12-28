@@ -176,7 +176,7 @@ jobs:
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       # Tokens that can write exist only from here on, when no foreign code runs any more.
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         if: steps.candidate.outputs.commit && github.ref == 'refs/heads/main'
         with:
@@ -213,6 +213,30 @@ jobs:
           [ -z "$waiting" ] || echo "Waiting since $(date -u -d "@$waiting" +%F)."
           [ -z "$waiting" ] || [ "$waiting" -gt "$(date -d '7 days ago' +%s)" ]
 
+  # @compass pull-request-conflicts
+  pull-requests:
+    needs: release # it takes the patches from `my`
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-workflows: write
+      - run: bash .github/resolve-conflicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ steps.app.outputs.token }}
+
   # The agent's notes are kept, everything else it wants here is for the owner to decide.
   record:
     needs: [work, release]
@@ -222,7 +246,7 @@ jobs:
       issues: write
     steps:
       # Unlike the token of the workflow, this one may push a proposal that changes the workflow.
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
