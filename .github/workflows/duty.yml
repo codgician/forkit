@@ -147,6 +147,7 @@ jobs:
           else
             if [ -n "$IMAGE" ]; then
               sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc "$AGENT_TOOLSDIRECTORY"
+              # @compass build-like-upstream
               git archive HEAD | docker build --quiet --load --file "$DOCKERFILE" --tag "$IMAGE:my-${commit::8}" \
                 --label "org.opencontainers.image.revision=$commit" --label "org.opencontainers.image.source=https://github.com/$FORK" -
               what=("$IMAGE:my-${commit::8}")
