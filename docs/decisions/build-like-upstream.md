@@ -1,5 +1,6 @@
 ---
 date: 2026-12-28
+depends: [my-branch]
 ---
 
 # build-like-upstream

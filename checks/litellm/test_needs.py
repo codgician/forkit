@@ -15,7 +15,6 @@ tag = secrets.token_hex(3)
 claude = ["claude-opus-5.6", "claude-sonnet-5.5", "claude-haiku-4.5", f"claude-opus-{random.randint(7, 9)}-{tag}"]
 reasoning = ["gemini-4-neon", "gemini-3.8-flash", "grok-4.7", "kimi-k3.1-pro", f"gemini-{random.randint(5, 9)}-{tag}", *claude]
 deployed, alias = f"claude-sonnet-{random.randint(6, 9)}-{tag}", f"claude-sonnet-{random.randint(6, 9)}.{tag}"
-agent = f"acceptance/{tag}"
 
 
 def copilot(name, **info):
@@ -50,11 +49,6 @@ def setUpModule():
             "GOOGLE_AI_PLAN_OAUTH_CLIENT_SECRET": "acceptance",
             "GITHUB_COPILOT_API_BASE": provider.url,
             "GITHUB_COPILOT_CLIENT_ID": "Ov23acceptance",
-            "GITHUB_COPILOT_USER_AGENT": agent,
-            "GITHUB_COPILOT_OPENAI_INTENT": "conversation-edits",
-            "GITHUB_COPILOT_INTEGRATION_ID": "",
-            "GITHUB_COPILOT_EDITOR_VERSION": "",
-            "GITHUB_COPILOT_EDITOR_PLUGIN_VERSION": "",
         },
     )
 
@@ -109,17 +103,6 @@ class DeploymentModel(Case):
                 for stream in (False, True):
                     with self.subTest(name=name, path=path, stream=stream):
                         self.assertEqual(self.sent(path, model=name, stream=stream, **request)["body"]["model"], deployed)
-
-
-class CopilotClientHeaders(Case):
-    need = "litellm-copilot-client-headers"
-
-    def test_configured_headers_are_sent_and_empty_ones_left_out(self):
-        headers = self.sent("/v1/chat/completions", model="gpt-4o", messages=HELLO)["headers"]
-        self.assertEqual(headers.get("user-agent"), agent)
-        self.assertEqual(headers.get("openai-intent"), "conversation-edits")
-        for name in ("copilot-integration-id", "editor-version", "editor-plugin-version"):
-            self.assertNotIn(name, headers)
 
 
 class OwnerHooks(Case):

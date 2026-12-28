@@ -1,1 +1,3 @@
 - The emulator in `checks/redrix-ec` gets stuck on arm64 machines. x86-64 works.
+- The commits on `my` still have their old names, `forkit: patches/...`. The next release has to name them after their sections.
+- The two MKBP patches and the backlight one come from acd407/chrome-ec, `redrix-pch-wake` from MrChromebox/chrome-ec 063d66e012cd. The charge limit is the owner's own.

@@ -74,34 +74,35 @@ jobs:
           name: out
           path: out
 
-  # A clean machine that no agent has been on. This is all that can be written to.
+  # @compass release-from-a-clean-machine
   release:
     name: release ${{ matrix.spec }}
     needs: work
     strategy:
       fail-fast: false
       matrix:
+        # All that can be written to. `follows` is a branch of upstream or `latest release`. @compass my-branch
         include:
           - spec: litellm
             upstream: https://github.com/BerriAI/litellm
-            branch: main
+            follows: main
             fork: codgician/litellm
             image: ghcr.io/codgician/litellm
             dockerfile: litellm/deploy/docker/Dockerfile
             machine: ubuntu-24.04-arm
           - spec: nixvirt
             upstream: https://github.com/AshleyYakeley/NixVirt
-            branch: master
+            follows: master
             fork: codgician/NixVirt
             machine: ubuntu-24.04-arm
           - spec: proxmox-nixos
             upstream: https://github.com/SaumonNet/proxmox-nixos
-            branch: main
+            follows: main
             fork: codgician/proxmox-nixos
             machine: ubuntu-24.04-arm
           - spec: redrix-ec
             upstream: https://chromium.googlesource.com/chromiumos/platform/ec
-            branch: ec-legacy
+            follows: ec-legacy
             fork: codgician/redrix-ec
             machine: ubuntu-24.04
     runs-on: ${{ matrix.machine }}
@@ -110,6 +111,8 @@ jobs:
       packages: write
     env:
       SPEC: ${{ matrix.spec }}
+      UPSTREAM: ${{ matrix.upstream }}
+      FOLLOWS: ${{ matrix.follows }}
       FORK: ${{ matrix.fork }}
       IMAGE: ${{ matrix.image }}
     steps:
@@ -120,16 +123,18 @@ jobs:
         with:
           name: out
           path: out
-      - name: Build it and check every need
+      - name: Build it and check every section
         id: candidate
         env:
-          UPSTREAM: ${{ matrix.upstream }}
-          BRANCH: ${{ matrix.branch }}
           DOCKERFILE: ${{ matrix.dockerfile }}
         run: |
           git clone --quiet "https://github.com/$FORK" tree
           cd tree
-          git fetch --quiet "$UPSTREAM" "$BRANCH:refs/upstream"
+          if [ "$FOLLOWS" = 'latest release' ]; then
+            latest=$(curl -fsSL --output /dev/null --write-out '%{url_effective}' "$UPSTREAM/releases/latest")
+            FOLLOWS=refs/tags/${latest##*/releases/tag/}
+          fi
+          git fetch --quiet "$UPSTREAM" "$FOLLOWS:refs/upstream"
           if [ ! -e "../out/$SPEC.bundle" ]; then
             echo "Nothing to release."
             exit
@@ -141,10 +146,17 @@ jobs:
           git diff --exit-code --stat refs/upstream...HEAD -- .github/workflows
           commit=$(git rev-parse HEAD)
 
+          # @compass my-branch
+          sed -n 's/^## //p' "../docs/specs/$SPEC.md" | sort > ../sections
+          unknown=$(git log --format=%s refs/upstream..HEAD | cut -d: -f1 | sort -u | comm -23 - ../sections)
+          if [ -n "$unknown" ]; then
+            echo "docs/specs/$SPEC.md has no section for: $unknown"
+            exit 1
+          fi
+
+          touch ../results
           checks=$GITHUB_WORKSPACE/checks/$SPEC
-          if [ ! -d "$checks" ]; then
-            git merge-base --is-ancestor HEAD refs/upstream # without a check, only upstream itself
-          else
+          if [ -d "$checks" ]; then
             if [ -n "$IMAGE" ]; then
               sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc "$AGENT_TOOLSDIRECTORY"
               # @compass build-like-upstream
@@ -156,7 +168,11 @@ jobs:
               what=(--volume "$PWD:/work" --workdir /work checks)
             fi
             docker run --rm --volume "$checks:/forkit:ro" --entrypoint /forkit/check "${what[@]}" | tee ../results || true
-            diff <(grep -oP '^## \K\S+' "../docs/specs/$SPEC.md" | sort) <(jq -r 'select(.ok).need' ../results | sort)
+          fi
+          broken=$(jq -r 'select(.ok).need' ../results | sort | comm -23 ../sections -)
+          if [ -n "$broken" ]; then
+            echo "Not shown to hold: $broken"
+            exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       # Tokens that can write exist only from here on, when no foreign code runs any more.
@@ -190,6 +206,10 @@ jobs:
         if: always() && steps.candidate.outcome != 'skipped'
         run: |
           waiting=$(git -C tree log --first-parent --format=%ct refs/upstream ^origin/my | tail -n 1)
+          # A release can be newer than all of its commits.
+          if [ -n "$waiting" ] && [ "$FOLLOWS" = 'latest release' ]; then
+            waiting=$(git -C tree for-each-ref --format='%(creatordate:unix)' refs/upstream)
+          fi
           [ -z "$waiting" ] || echo "Waiting since $(date -u -d "@$waiting" +%F)."
           [ -z "$waiting" ] || [ "$waiting" -gt "$(date -d '7 days ago' +%s)" ]
 
@@ -229,8 +249,8 @@ jobs:
           git apply --index --allow-empty --exclude='notes/*' out/forkit.patch
           if ! git diff --cached --quiet; then
             git commit --quiet --message "Proposal of the last session"
-            git push --quiet --force origin HEAD:refs/heads/proposal
-            printf '\n\nProposed changes to this repository: %s/%s/compare/proposal?expand=1\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> out/owner.md
+            git push --quiet --force origin "HEAD:refs/heads/proposal-$GITHUB_RUN_ID"
+            printf '\n\nProposed changes to this repository: %s/%s/compare/proposal-%s?expand=1\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> out/owner.md
           fi
           if [ -s out/owner.md ]; then
             gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "For you, $(date -u +%F)" --body-file out/owner.md

@@ -1,16 +1,23 @@
 # forkit
 
-Agents look after the software that I depend on. This repository says what I need. It does not say how to do it.
+I often change software that others write. Some of my changes go upstream as pull requests, others are too specific for that. Each of these projects has a fork, and I use its branch `my`:
 
-- [`AGENTS.md`](AGENTS.md) is the job, for any agent and any harness.
-- [`docs/specs`](docs/specs) is what I need, one file for each thing. Changing a file here changes what gets released.
-- [`docs/principles.md`](docs/principles.md) and [`docs/decisions`](docs/decisions) are what I have decided, kept with [Compass](https://github.com/codgician/compass).
-- [`checks`](checks) proves the needs from the outside.
-- [`notes`](notes) belongs to the agents. It is what they remember.
-- [`duty.yml`](.github/workflows/duty.yml) wakes an agent every day on a machine of its own, and publishes what holds up on a clean one. Its table is all that can be written to.
-- [`harness`](harness) picks the models.
+> `my` = what it follows upstream + my patches that are not in there yet
 
-To ask for something, run the workflow with a sentence, answer in the issue it opened, or start an agent in this directory.
+This repository remembers what each patch is for. Every day an agent moves the patches onto the new upstream, resolves conflicts so that each patch still does what it is for, and drops those that upstream has.
+
+- [`docs/specs`](docs/specs) has a file for each fork and a section for each patch: what it is for, and whether I offered it upstream.
+- The table in [`duty.yml`](.github/workflows/duty.yml) says what each `my` follows: a branch, or the latest release. Nothing else can be written to.
+- [`checks`](checks) shows that each patch still does what it is for. A new `my` replaces the old one only when all of them pass on a clean machine.
+- [`docs`](docs) also has the goal and the decisions behind this, kept with [Compass](https://github.com/codgician/compass).
+- [`AGENTS.md`](AGENTS.md) is the agent's job, [`notes`](notes) is its memory, and [`harness`](harness) picks the models.
+
+## Changing something
+
+- **Add a patch:** start an agent in this directory and point it to the pull request or branch. It writes the section and the check, and the next run puts the patch on `my`.
+- **Drop a patch:** delete its section.
+- **Add a fork:** add a row to the table and a file to `docs/specs`.
+- **Anything else:** run the workflow with a sentence, or answer in the issue it opened.
 
 ## Going back
 
@@ -19,3 +26,5 @@ Every released image keeps its tag. This needs no model, which matters because t
 ```sh
 docker buildx imagetools create --tag ghcr.io/codgician/litellm:my ghcr.io/codgician/litellm:my-<commit>
 ```
+
+Then restart `podman-litellm` on lumine, which pulls the image.
