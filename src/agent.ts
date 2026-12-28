@@ -1,7 +1,9 @@
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Agent as Loop, type AgentTool } from "@mariozechner/pi-agent-core";
-import { type Api, type AssistantMessage, type Model, Type } from "@mariozechner/pi-ai";
+import { Agent as Loop, type AgentTool } from "@earendil-works/pi-agent-core";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
+import { num, obj, opt, str } from "@earendil-works/pi-schema";
 import { z } from "zod";
 import type { Run } from "./maintain.ts";
 import type { Sandbox } from "./sandbox.ts";
@@ -34,6 +36,7 @@ export class Agent {
 				thinkingLevel: effort,
 				tools: [bash(shell), ...tools],
 			},
+			streamFn: streamSimple,
 			getApiKey: () => key,
 			sessionId: crypto.randomUUID(),
 		});
@@ -80,6 +83,8 @@ const ModelGroups = z.object({
 		z.object({
 			supported_endpoints: z.array(z.string()),
 			supports_reasoning: z.boolean(),
+			/** Older models have none: they take a number of tokens to think with. */
+			supported_reasoning_efforts: z.array(z.string()).nullish(),
 			max_input_tokens: z.number(),
 			max_output_tokens: z.number(),
 			input_cost_per_token: z.number(),
@@ -108,6 +113,8 @@ async function describe(gateway: string, key: string, id: string): Promise<Model
 		provider: "gateway",
 		baseUrl: gateway + path,
 		reasoning: info.supports_reasoning,
+		// Without this, a Claude model that pi-ai does not list gets a number of tokens instead of the effort.
+		...(api === "anthropic-messages" && { compat: { forceAdaptiveThinking: Boolean(info.supported_reasoning_efforts) } }),
 		input: ["text"],
 		cost: {
 			input: input * 1e6,
@@ -132,9 +139,9 @@ fi
 exit $code`;
 
 function bash(shell: { sandbox: Sandbox }): AgentTool {
-	const parameters = Type.Object({
-		command: Type.String(),
-		timeout: Type.Optional(Type.Number({ description: "Seconds, 900 by default" })),
+	const parameters = obj({
+		command: str(),
+		timeout: opt(num({ description: "Seconds, 900 by default" })),
 	});
 	const tool: AgentTool<typeof parameters> = {
 		name: "bash",

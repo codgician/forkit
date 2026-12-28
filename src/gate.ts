@@ -1,5 +1,5 @@
-import type { AgentTool } from "@mariozechner/pi-agent-core";
-import { Type } from "@mariozechner/pi-ai";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { arr, obj, str } from "@earendil-works/pi-schema";
 import { $ } from "bun";
 import { z } from "zod";
 import { Agent } from "./agent.ts";
@@ -88,8 +88,8 @@ function tail(text: string): string {
 }
 
 function verdict(verdicts: string[][]): AgentTool {
-	const parameters = Type.Object({
-		problems: Type.Array(Type.String(), { description: "What has to change before the release, each with what you did to confirm it. Empty if nothing has to." }),
+	const parameters = obj({
+		problems: arr(str(), { description: "What has to change before the release, each with what you did to confirm it. Empty if nothing has to." }),
 	});
 	const tool: AgentTool<typeof parameters> = {
 		name: "verdict",
