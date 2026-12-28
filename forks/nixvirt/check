@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Evaluates a host of each platform, then starts nixvirt.service of the one that this
+# container can run.
+set -uo pipefail
+
+tmp=$(mktemp -d)
+trap 'kill $(jobs -p) 2> /dev/null; wait; rm -rf "$tmp"' EXIT
+
+# Without .git, so that Nix sees uncommitted files and does not care who owns them.
+cp -r . "$tmp/src"
+rm -rf "$tmp/src/.git"
+
+uri=test+unix:///default
+detail=()
+
+# fail MESSAGE LOG
+fail() {
+  cat "$2" >&2
+  detail+=("$1: $(tail -n 15 "$2")")
+}
+
+# host SYSTEM NIX-ARGUMENT...
+host() {
+  nix "${@:2}" --impure --file /forkit/host.nix --argstr src "$tmp/src" --argstr system "$1"
+}
+
+# check_platform SYSTEM OTHER-SYSTEM
+# Looks at everything the host is built from, however the module brings it in. Names
+# only where the other platform comes in, not all that is behind it.
+check_platform() {
+  local foreign
+  echo "evaluating a $1 host" >&2
+  if ! host "$1" derivation show --recursive config.system.build.toplevel \
+    > "$tmp/graph.json" 2> "$tmp/log"; then
+    fail "the $1 host does not evaluate" "$tmp/log"
+    return
+  fi
+  if ! foreign=$(jq -r --arg system "$1" --arg other "$2" '
+    .derivations as $all
+    | [$all | to_entries[] | select(.value.system != $other) | .key as $user
+        | .value.inputs.drvs | keys[] | select($all[.].system == $other)
+        | {drv: ., $user}]
+    | group_by(.drv)[]
+    | "the \($system) host uses \(.[0].drv), built for \($other), in \(.[0].user)"
+  ' "$tmp/graph.json" 2> "$tmp/log"); then
+    fail "cannot read the derivations of the $1 host" "$tmp/log"
+    return
+  fi
+  [ -z "$foreign" ] || mapfile -t -O "${#detail[@]}" detail <<< "$foreign"
+}
+
+# Removes the domain that the mock hypervisor starts with.
+empty_hypervisor() {
+  local domains
+  "$1" -c "$uri" destroy test
+  "$1" -c "$uri" undefine test
+  domains=$("$1" -c "$uri" list --all --name) && [ -z "$domains" ]
+}
+
+check_start() {
+  local unit libvirt virsh start tries=0
+  echo "starting nixvirt.service of a $1 host" >&2
+  if ! unit=$(host "$1" build --no-link --print-out-paths \
+    'config.systemd.units."nixvirt.service".unit' 2> "$tmp/log") ||
+    ! libvirt=$(host "$1" build --no-link --print-out-paths \
+      config.virtualisation.libvirtd.package.out 2> "$tmp/log"); then
+    fail "nixvirt.service of the $1 host does not build" "$tmp/log"
+    return
+  fi
+
+  virsh=$libvirt/bin/virsh
+  "$libvirt/bin/libvirtd" 2> "$tmp/libvirtd.log" &
+  until [ -S /run/libvirt/libvirt-sock ] || ((++tries > 30)); do sleep 1; done
+  # The mock hypervisor forgets its domains when the last client leaves, so one stays.
+  sleep infinity | "$virsh" -c "$uri" > /dev/null 2>&1 &
+  until empty_hypervisor "$virsh" > /dev/null 2> "$tmp/log"; do
+    if ((++tries > 30)); then
+      cat "$tmp/log" >> "$tmp/libvirtd.log"
+      fail "libvirtd of the $1 host does not start" "$tmp/libvirtd.log"
+      return
+    fi
+    sleep 1
+  done
+
+  start=$(grep -m 1 '^ExecStart=' "$unit/nixvirt.service")
+  if ! timeout 60 ${start#ExecStart=} > "$tmp/log" 2>&1; then
+    fail "nixvirt.service of the $1 host fails" "$tmp/log"
+  elif "$virsh" -c "$uri" domstate forkit > "$tmp/log" 2>&1; ! grep -qx running "$tmp/log"; then
+    fail "nixvirt.service of the $1 host does not start the declared domain" "$tmp/log"
+  fi
+}
+
+check_platform aarch64-linux x86_64-linux
+check_platform x86_64-linux aarch64-linux
+check_start "$(uname -m)-linux"
+
+jq -cn '{need: "nixvirt-aarch64-linux-hosts", ok: ($ARGS.positional == []), detail: $ARGS.positional}' \
+  --args -- "${detail[@]}"
+[ ${#detail[@]} = 0 ]

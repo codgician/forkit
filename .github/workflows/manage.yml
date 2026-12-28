@@ -2,78 +2,107 @@ name: Manage forks
 
 on:
   schedule:
-    # GitHub schedules in UTC: 12:00 UTC is 20:00 UTC+8.
-    - cron: "0 12 * * *"
-  # A push builds every platform but publishes nothing. Publishing a code change
-  # and deciding to release it are different acts.
+    - cron: "0 12 * * *" # 20:00 in UTC+8
   push:
     branches: [main]
-    paths:
-      - "repositories/**"
-      - "src/**"
-      - ".github/**"
-      - ".pi/**"
-      - "flake.nix"
-      - "flake.lock"
+    paths-ignore: [README.md]
   workflow_dispatch:
     inputs:
-      repository:
-        description: Managed fork to run, e.g. codgician/litellm. Empty runs all.
+      fork:
+        description: Directory in forks/. Empty for all.
         required: false
       dry_run:
-        description: Compose and build without pushing anything
+        description: Prepare the releases, but do not publish them
         type: boolean
         default: false
 
 permissions:
   contents: read
-  packages: write
 
-# Live runs push forks, images, and manifest cleanup; overlapping ones would
-# race on branch leases and moving tags. They queue instead. Dry runs, which
-# mutate nothing, never wait and never displace a queued live run.
-concurrency:
-  group: manage-forks-${{ (github.event_name == 'push' || inputs.dry_run) && github.run_id || 'live' }}
-  cancel-in-progress: false
+defaults:
+  run:
+    shell: nix develop --command bash -euo pipefail {0}
 
 jobs:
-  discover:
-    runs-on: ubuntu-24.04
+  test:
+    # Like the owner's hosts that run what comes out.
+    runs-on: ubuntu-24.04-arm
     outputs:
-      repositories: ${{ steps.plan.outputs.repositories }}
+      forks: ${{ steps.forks.outputs.forks }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: cachix/install-nix-action@v31
-      - name: Install dependencies
-        run: |
-          for attempt in 1 2 3; do
-            if nix develop --command bun install --frozen-lockfile; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep $((attempt * 5))
-            fi
-          done
-          exit 1
-      - id: plan
+      - run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run test
+      - id: forks
+        shell: bash
         env:
-          FORKIT_REPOSITORY: ${{ inputs.repository }}
+          FORK: ${{ inputs.fork }}
         run: |
-          plan=$(nix develop --command pi --no-session -p /forkit-plan)
-          echo "repositories=$(jq -c '.repositories' <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "forks=$(ls forks | jq -Rnc '[inputs | select(env.FORK == "" or . == env.FORK)]')" >> "$GITHUB_OUTPUT"
 
-  # One isolated DAG per fork. A failure in one does not block another: each
-  # reusable-workflow call owns its compose, native architecture builds, and
-  # publish step.
-  manage:
-    needs: discover
+  maintain:
+    needs: test
     strategy:
-      matrix:
-        include: ${{ fromJson(needs.discover.outputs.repositories) }}
       fail-fast: false
-    uses: ./.github/workflows/_manage-repository.yml
-    with:
-      repository: ${{ matrix.repository }}
-      artifact: ${{ matrix.artifact }}
-      dry_run: ${{ github.event_name == 'push' || inputs.dry_run == true }}
-    secrets: inherit
+      matrix:
+        fork: ${{ fromJson(needs.test.outputs.forks) }}
+    # The emulator that runs the EC firmware gets stuck on arm64.
+    runs-on: ${{ matrix.fork == 'redrix-ec' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+    # Two releases of one fork would race for its branches.
+    concurrency:
+      group: ${{ inputs.dry_run && github.run_id || 'release' }}-${{ matrix.fork }}
+    env:
+      FORK: ${{ matrix.fork }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: Free disk space
+        shell: bash
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+      - name: Prepare the next release
+        env:
+          GATEWAY_API_KEY: ${{ secrets.DENDRO_API_KEY }}
+        run: |
+          bun install --frozen-lockfile
+          bun src/main.ts maintain "$FORK"
+      # What is uploaded from a public repository is public.
+      - name: Encrypt the transcripts
+        if: always() && hashFiles('work/*/transcripts/*') != ''
+        env:
+          PASSWORD: ${{ secrets.TRAJECTORY_ZIP_PASSWD }}
+        run: 7z a -p"$PASSWORD" -mhe=on transcripts.7z ./work/*/transcripts > /dev/null
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transcripts-${{ matrix.fork }}
+          path: transcripts.7z
+          if-no-files-found: ignore
+      # Tokens that can write exist only from here on, when no agent runs any more.
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        id: app
+        if: ${{ !inputs.dry_run }}
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-workflows: write # upstream's own workflows are part of its tree
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          bun src/main.ts publish "$FORK"

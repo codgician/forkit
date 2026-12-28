@@ -1,0 +1,7 @@
+repository = "codgician/redrix-ec"
+mirror = "ec-legacy"
+release = "my"
+
+[upstream]
+url = "https://chromium.googlesource.com/chromiumos/platform/ec"
+branch = "ec-legacy"

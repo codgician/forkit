@@ -1,0 +1,6 @@
+repository = "codgician/NixVirt"
+release = "my"
+
+[upstream]
+url = "https://github.com/AshleyYakeley/NixVirt.git"
+branch = "master"

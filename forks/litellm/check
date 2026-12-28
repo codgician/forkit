@@ -1,0 +1,47 @@
+#!/usr/bin/env python
+"""Checks the needs in docs/specs/litellm.md and prints one JSON line for each.
+
+Started in a source tree it tests that tree, in the released image what is installed there.
+"""
+import json
+import pathlib
+import shutil
+import sys
+import unittest
+
+sys.dont_write_bytecode = True
+import test_needs
+
+bridge = pathlib.Path("litellm/rust_bridge")
+if bridge.is_dir() and not any(bridge.glob("_rust*.so")):
+    for extension in pathlib.Path("/opt/release").iterdir():  # see Dockerfile
+        shutil.copy(extension, bridge)
+
+needs = {case.need: {"tests": 0, "passed": 0, "detail": []} for case in vars(test_needs).values() if hasattr(case, "need")}
+
+
+class Result(unittest.TestResult):
+    """A need is met only when each of its tests has reported success, so a check that never ran counts as failed."""
+
+    def startTest(self, test):
+        needs[test.need]["tests"] += 1
+
+    def addSuccess(self, test):
+        needs[test.need]["passed"] += 1
+
+    def addFailure(self, test, error, label=""):
+        for need in [test.need] if hasattr(test, "need") else needs:  # without the gateway no need is met
+            needs[need]["detail"].append(f"{label or test}: {str(error[1]).strip()[-1500:]}")
+
+    addError = addFailure
+
+    def addSubTest(self, test, subtest, error):
+        if error:
+            self.addFailure(test, error, str(subtest))
+
+
+unittest.defaultTestLoader.loadTestsFromModule(test_needs).run(Result())
+met = {need: 0 < entry["tests"] == entry["passed"] for need, entry in needs.items()}
+for need, entry in needs.items():
+    print(json.dumps({"need": need, "ok": met[need], "detail": entry["detail"][:5]}))
+sys.exit(not all(met.values()))

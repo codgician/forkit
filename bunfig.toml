@@ -1,0 +1,2 @@
+[test]
+root = "test" # work/ holds clones with tests of their own

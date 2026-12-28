@@ -1,18 +1,15 @@
 {
   "name": "forkit",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Declarative fork maintenance: track upstream releases, apply selected branches and pull requests, publish containers.",
+  "description": "Keeps software forks current. Agents do the work, needs and checks decide what is released.",
   "scripts": {
-    "manage": "bun run src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test --timeout 300000"
   },
   "dependencies": {
+    "@mariozechner/pi-agent-core": "^0.73.1",
     "@mariozechner/pi-ai": "^0.73.1",
-    "@mariozechner/pi-coding-agent": "^0.73.1",
-    "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

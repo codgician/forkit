@@ -1,0 +1,16 @@
+gateway = "https://dendro.codgician.me"
+
+# Any models that the gateway serves. Of two vendors, so that they do not share blind spots.
+maintainer = { model = "gpt-6-luna", effort = "high" }
+reviewer = { model = "gemini-4-neon", effort = "high" }
+
+# For both together, for one fork.
+usd_per_run = 10
+
+# A fork may be behind upstream for this long before the workflow fails, which is when GitHub writes to the owner.
+patience_days = 7
+
+# The GitHub App that publishes, so that commits show its name.
+[author]
+name = "galactic-batter[bot]"
+email = "304539431+galactic-batter[bot]@users.noreply.github.com"

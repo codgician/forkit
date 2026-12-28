@@ -1,38 +1,20 @@
 {
-  description = "Forkit development and CI environment";
+  description = "Tools that forkit runs with, here and in CI";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { nixpkgs, ... }:
-    let
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-      forAllSystems = nixpkgs.lib.genAttrs systems;
-    in
+  outputs =
+    { nixpkgs, ... }:
     {
-      devShells = forAllSystems (
-        system:
-        let
-          pkgs = import nixpkgs { inherit system; };
-        in
-        {
-          default = pkgs.mkShellNoCC {
-            packages = with pkgs; [
+      devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+        system: with nixpkgs.legacyPackages.${system}; {
+          default = mkShellNoCC {
+            packages = [
               bun
-              nodejs_24
-              git
               docker-client
-              docker-buildx
-              gnutar
+              git
               p7zip
-              jq
             ];
-
-            shellHook = ''
-              export PATH="$PWD/node_modules/.bin:$PATH"
-            '';
           };
         }
       );

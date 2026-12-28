@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Check the needs in docs/specs/redrix-ec.md against the tree in the current
+directory. It is built and tested in a temporary copy.
+
+The needs that depend on the board are tested by running the RW image itself on
+an emulated CPU, see firmware.py. The linker refuses an image that does not fit
+its flash region, so a build that succeeds also proves the size.
+"""
+
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+from firmware import (
+    LID_OPEN,
+    MKBP_INT_ODL,
+    PCH_WAKE_ODL,
+    SLP_S0IX_L,
+    SLP_S3_L,
+    Firmware,
+)
+
+HERE = Path(__file__).resolve().parent
+IMAGE = "build/redrix/RW/ec.RW.elf"
+
+# From include/ec_commands.h.
+GET_KEYBOARD_BACKLIGHT = 0x22
+SET_KEYBOARD_BACKLIGHT = 0x23
+GET_NEXT_EVENT = 0x67
+MKBP_WAKE_MASK = 0x69
+GET_SCI_MASK = 0x89
+SET_SCI_MASK = 0x8B
+CLEAR_HOST_EVENTS = 0x8C
+SET_WAKE_MASK = 0x8E
+HOST_SLEEP_EVENT = 0xA9
+S0IX_SUSPEND, S0IX_RESUME = b"\3", b"\4"
+LID_OPENED = 1 << 1
+MKBP = 1 << 26
+OTHER_EVENTS = 1 << 0 | 1 << 1 | 1 << 3 | 1 << 25 | 1 << 27
+
+
+def host(fw, command, params=b"", version=0):
+    status, response = fw.host(command, params, version)
+    if status:
+        raise RuntimeError(f"host command {command:#x} failed with status {status}")
+    fw.deferred()
+    return response
+
+
+def expect_state(fw, state):
+    actual = fw.chipset()
+    if actual != state:
+        raise RuntimeError(f"the AP should be in {state}, but the EC says {actual}")
+
+
+def cold_boot():
+    fw = Firmware(IMAGE)
+    fw.hooks("init")
+    fw.deferred()
+    return fw
+
+
+def jump_while_on(fw):
+    """Sysjump, after which the EC finds the AP in S0."""
+    fw.sysjump()
+    fw.hooks("init")
+    fw.deferred()
+    expect_state(fw, "S0")
+
+
+def running():
+    fw = cold_boot()
+    jump_while_on(fw)
+    return fw
+
+
+def forget_events(fw):
+    """Handle all events like the AP does, and forget the pin changes."""
+    while fw.host(GET_NEXT_EVENT, version=2)[0] == 0:
+        pass
+    host(fw, CLEAR_HOST_EVENTS, b"\xff" * 4)
+    fw.falls.clear()
+
+
+def mkbp_awake():
+    fw = running()
+    # Let every MKBP event through in suspend.
+    host(fw, MKBP_WAKE_MASK, struct.pack("<BBxxI", 1, 1, 0xFFFFFFFF))
+    for state, lid in (("S0", 0), ("S3", 1)):
+        fw.set_pin(SLP_S3_L, state == "S0")
+        expect_state(fw, state)
+        forget_events(fw)
+        fw.set_pin(LID_OPEN, lid)
+        if not fw.host_events() & MKBP:
+            yield f"in {state} an MKBP event does not set the host event"
+        if MKBP_INT_ODL not in fw.falls:
+            yield f"in {state} an MKBP event does not pull EC_PCH_INT_ODL low"
+
+
+def sci_mask():
+    def lost(expected):
+        (mask,) = struct.unpack("<I", host(fw, GET_SCI_MASK))
+        return expected & ~mask
+
+    fw = cold_boot()
+    if lost(MKBP):
+        yield "after a cold boot MKBP is not in the SCI mask"
+
+    host(fw, SET_SCI_MASK, struct.pack("<I", OTHER_EVENTS))
+    jump_while_on(fw)
+    if missing := lost(OTHER_EVENTS | MKBP):
+        yield f"after a sysjump the SCI mask lacks {missing:#x}"
+
+    fw.set_pin(SLP_S3_L, 0)
+    expect_state(fw, "S3")
+    fw.set_pin(SLP_S3_L, 1)
+    expect_state(fw, "S0")
+    if lost(MKBP):
+        yield "after a resume from S3 MKBP is not in the SCI mask"
+
+    host(fw, SET_SCI_MASK, struct.pack("<I", OTHER_EVENTS))
+    host(fw, HOST_SLEEP_EVENT, S0IX_SUSPEND)
+    fw.set_pin(SLP_S0IX_L, 0)
+    expect_state(fw, "S0ix")
+    fw.set_pin(SLP_S0IX_L, 1)
+    host(fw, HOST_SLEEP_EVENT, S0IX_RESUME)
+    expect_state(fw, "S0")
+    if missing := lost(OTHER_EVENTS | MKBP):
+        yield f"after a resume from S0ix the SCI mask lacks {missing:#x}"
+
+
+def backlight():
+    def problems(when, percent):
+        host(fw, SET_KEYBOARD_BACKLIGHT, bytes([percent]))
+        if fw.light() != percent:
+            yield f"{when} the host sets {percent}%, but the light is at {fw.light()}%"
+        reported = tuple(host(fw, GET_KEYBOARD_BACKLIGHT))
+        if reported != (percent, percent > 0):
+            yield f"{when} the host sets {percent}%, but reads back {reported}"
+
+    fw = cold_boot()
+    fw.hooks("chipset_startup")
+    fw.hooks("chipset_resume")
+    fw.deferred()
+    yield from problems("after a normal start", 40)
+    jump_while_on(fw)
+    for percent in (73, 0, 100):
+        yield from problems("after a sysjump", percent)
+    if fw.host(SET_KEYBOARD_BACKLIGHT, bytes([101]))[0] == 0:
+        yield "after a sysjump the EC does not refuse a brightness of 101%"
+
+
+def pch_wake():
+    fw = running()
+    fw.set_pin(LID_OPEN, 0)
+    host(fw, SET_WAKE_MASK, struct.pack("<I", LID_OPENED))
+    fw.set_pin(SLP_S3_L, 0)
+    expect_state(fw, "S3")
+    forget_events(fw)
+    fw.set_pin(LID_OPEN, 1)
+    if fw.output(PCH_WAKE_ODL):
+        yield "opening the lid in S3 does not pull EC_PCH_WAKE_R_ODL low"
+    if MKBP_INT_ODL in fw.falls:
+        yield "opening the lid in S3 pulls the MKBP interrupt pin low"
+
+    fw.set_pin(SLP_S3_L, 1)
+    expect_state(fw, "S0")
+    forget_events(fw)
+    fw.set_pin(LID_OPEN, 0)
+    if MKBP_INT_ODL not in fw.falls:
+        yield "an MKBP event in S0 does not pull EC_PCH_INT_ODL low"
+    if PCH_WAKE_ODL in fw.falls:
+        yield "an MKBP event in S0 pulls EC_PCH_WAKE_R_ODL low"
+
+
+# Each need, its test on the firmware, and the host tests closest to it.
+# charge_race is ours, the others are upstream's.
+NEEDS = {
+    "redrix-mkbp-awake": (mkbp_awake, ["kb_mkbp"]),
+    "redrix-mkbp-sci-mask": (sci_mask, []),
+    "redrix-backlight-sysjump": (backlight, []),
+    "redrix-charge-limit": (
+        None,
+        ["charge_race", "charge_manager", "charge_manager_drp_charging"],
+    ),
+    "redrix-pch-wake": (pch_wake, ["lid_sw"]),
+}
+
+
+def make(*args):
+    command = ["make", f"-j{os.cpu_count()}", "BUILDCC=gcc", "HOSTCC=gcc", *args]
+    print("+", *command, file=sys.stderr, flush=True)
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    print(result.stdout, file=sys.stderr)
+    return result
+
+
+def build_errors(build):
+    marks = "error:", "undefined reference", " ld:", "/ld:", "***"
+    lines = build.stdout.splitlines()
+    return [line for line in lines if any(mark in line for mark in marks)][:10]
+
+
+def add_charge_race():
+    for file in (HERE / "tests").iterdir():
+        shutil.copy(file, "test")
+    # It needs the configuration of upstream's charge_manager test.
+    config = Path("test/test_config.h")
+    config.write_text(
+        "#ifdef TEST_CHARGE_RACE\n#define TEST_CHARGE_MANAGER\n#endif\n"
+        + config.read_text()
+    )
+    with open("test/build.mk", "a", encoding="utf-8") as file:
+        file.write(
+            "\ntest-list-host += charge_race\n"
+            "charge_race-y=charge_race.o fake_usbc.o test_battery_mock.o\n"
+        )
+
+
+def run_host_test(name, build):
+    if not Path(f"build/host/{name}/{name}.exe").exists():
+        return [f"the host test {name} does not build", *build_errors(build)]
+    result = subprocess.run(
+        [sys.executable, "util/run_host_test.py", name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print(result.stderr, file=sys.stderr)
+    if result.returncode == 0:
+        return []
+    lines = [line for line in result.stderr.splitlines() if "ASSERTION" in line]
+    return [f"the host test {name} fails", *lines]
+
+
+def check():
+    """The problems of each need."""
+    build = make("BOARD=redrix", "CROSS_COMPILE=arm-none-eabi-")
+    if build.returncode:
+        reason = ["the firmware does not build", *build_errors(build)]
+        return dict.fromkeys(NEEDS, reason)
+
+    add_charge_race()
+    host_tests = [f"host-{name}" for _, names in NEEDS.values() for name in names]
+    build = make(
+        "-k",
+        "CROSS_COMPILE=",
+        "CROSS_COMPILE_CC_NAME=gcc",
+        "ALLOW_WARNINGS=1",  # upstream compiles these with clang only
+        *host_tests,
+    )
+
+    problems = {}
+    for need, (test, names) in NEEDS.items():
+        found = problems[need] = []
+        try:
+            for name in names:
+                found += run_host_test(name, build)
+            if test:
+                found += test()
+        except Exception as error:  # one broken test must not stop the others
+            found.append(f"the test could not run: {error!r}")
+    return problems
+
+
+def main():
+    source = Path.cwd()
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Path(directory) / "ec"
+        shutil.copytree(
+            source,
+            tree,
+            symlinks=True,
+            ignore=lambda path, _: [".git", "build"] if Path(path) == source else [],
+        )
+        os.chdir(tree)
+        try:
+            problems = check()
+        finally:
+            os.chdir(source)
+    for need, found in problems.items():
+        print(json.dumps({"need": need, "ok": not found, "detail": found}))
+    return any(problems.values())
+
+
+if __name__ == "__main__":
+    sys.exit(main())
