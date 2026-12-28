@@ -26,7 +26,7 @@ The agents never see a credential: their containers have none, the gateway is ca
 | --- | --- |
 | `docs/specs/<fork>.md` | The needs. Each `## <id>` is one. |
 | `forks/<fork>/check` | Tests the tree in the current directory, or the image that it runs in, and prints `{"need": "<id>", "ok": true}` for each need. One that it does not report on counts as not met. |
-| `forks/<fork>/Dockerfile` | The machine that agents and checks work on. |
+| `forks/<fork>/Dockerfile` | The machine that agents and checks work on. `COPY --from=upstream` takes files from the upstream tip. |
 | `forks/<fork>/fork.toml` | Where upstream is, and the only branches and image that forkit writes to. |
 | `forkit.toml` | Models, budget and patience. |
 | `POLICY.md` | What the agents go by. |

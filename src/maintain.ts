@@ -49,7 +49,8 @@ export async function maintain(root: string, fork: Fork, settings: Settings, wor
 	if (!fork.release) return outcome;
 
 	const workshop = `forkit-${fork.name}`;
-	await $`docker build --quiet --pull --load --tag ${workshop} ${fork.directory}`.quiet();
+	await repository.checkout(tip);
+	await $`docker build --quiet --pull --load --build-context upstream=${repository.directory} --tag ${workshop} ${fork.directory}`.quiet();
 	const run: Run = {
 		fork,
 		settings,

@@ -3,7 +3,7 @@ FROM ghcr.io/codgician/litellm:my
 USER root
 RUN apk add --no-cache bash curl git ripgrep uv
 
-ADD https://raw.githubusercontent.com/BerriAI/litellm/main/pyproject.toml https://raw.githubusercontent.com/BerriAI/litellm/main/uv.lock /opt/upstream/
+COPY --from=upstream pyproject.toml uv.lock /opt/upstream/
 RUN cd /opt/upstream \
     && uv export --quiet --frozen --no-emit-workspace --no-hashes --only-group dev --output-file dev.txt \
     && uv pip install --quiet --python /app/.venv/bin/python --requirement dev.txt
