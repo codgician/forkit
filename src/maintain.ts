@@ -1,10 +1,11 @@
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Agent, Budget, OutOfBudget } from "./agent.ts";
 import type { Fork, Settings } from "./config.ts";
 import { Gate } from "./gate.ts";
 import { Repository } from "./repository.ts";
-import { Sandbox } from "./sandbox.ts";
+import { MEMORY, Sandbox } from "./sandbox.ts";
 
 /** What the agents and the gate have in common. */
 export interface Run {
@@ -58,7 +59,7 @@ export async function maintain(root: string, fork: Fork, settings: Settings, wor
 		budget,
 		work,
 		instructions: await Bun.file(join(root, "POLICY.md")).text(),
-		surroundings: `/work is a clone of it with \`candidate\` checked out. \`upstream/${fork.upstream.branch}\` is the upstream tip, ${tip}, and \`fork/${fork.release}\` is what the owner runs today. You are root on a throwaway machine with network access, set up by /forkit/Dockerfile. /forkit/check tests the tree that it is started in against every need.`,
+		surroundings: `/work is a clone of it with \`candidate\` checked out. \`upstream/${fork.upstream.branch}\` is the upstream tip, ${tip}, and \`fork/${fork.release}\` is what the owner runs today. You are root on a throwaway machine with ${availableParallelism()} processors, ${MEMORY} GB of memory and network access, set up by /forkit/Dockerfile. /forkit/check tests the tree that it is started in against every need.`,
 		async machine(commit) {
 			await repository.checkout(commit);
 			return Sandbox.start(workshop, fork, repository.directory);
@@ -81,6 +82,7 @@ export async function maintain(root: string, fork: Fork, settings: Settings, wor
 		while (true) {
 			outcome.report = await maintainer.ask(task);
 			const commit = await repository.take(sandbox);
+			await sandbox.suspend();
 			const { problems, image } = await gate.refusal(commit, outcome.report);
 			outcome.problems = problems;
 			console.log(`${commit}: ${problems.length ? `refused\n${problems.join("\n")}` : "accepted"}`);
@@ -88,6 +90,7 @@ export async function maintain(root: string, fork: Fork, settings: Settings, wor
 			// The same commit once more: the agents cannot agree, or the maintainer has given up.
 			if (commit === refused) return outcome;
 			refused = commit;
+			await sandbox.resume();
 			task = `${commit} is refused:\n\n${problems.join("\n\n")}\n\nFind the causes and fix them on \`candidate\`. If the reviewer is wrong about something, leave it as it is and say why. They read your last message.`;
 		}
 	} catch (error) {
