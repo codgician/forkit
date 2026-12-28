@@ -1,6 +1,6 @@
 # codgician/NixVirt
 
-What the owner's hosts rely on from the flake `github:codgician/NixVirt/my`. `forks/nixvirt/check` checks each contract on small NixOS hosts that use `nixosModules.default`. When upstream starts to meet one by itself, its patch goes away and the contract stays.
+What the owner's hosts rely on from the flake `github:codgician/NixVirt/my`. `checks/nixvirt` checks each need on small NixOS hosts that use `nixosModules.default`. When upstream starts to meet one by itself, its patch goes away and the need stays.
 
 ## nixvirt-aarch64-linux-hosts
 

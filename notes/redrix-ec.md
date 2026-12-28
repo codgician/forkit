@@ -1,0 +1,1 @@
+- The emulator in `checks/redrix-ec` gets stuck on arm64 machines. x86-64 works.

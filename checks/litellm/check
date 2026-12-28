@@ -4,18 +4,11 @@
 Started in a source tree it tests that tree, in the released image what is installed there.
 """
 import json
-import pathlib
-import shutil
 import sys
 import unittest
 
 sys.dont_write_bytecode = True
 import test_needs
-
-bridge = pathlib.Path("litellm/rust_bridge")
-if bridge.is_dir() and not any(bridge.glob("_rust*.so")):
-    for extension in pathlib.Path("/opt/release").iterdir():  # see Dockerfile
-        shutil.copy(extension, bridge)
 
 needs = {case.need: {"tests": 0, "passed": 0, "detail": []} for case in vars(test_needs).values() if hasattr(case, "need")}
 

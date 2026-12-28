@@ -1,7 +1,0 @@
-# The owner's hosts follow `my`. There are no needs, so it is plain upstream.
-repository = "codgician/proxmox-nixos"
-mirror = "my"
-
-[upstream]
-url = "https://github.com/SaumonNet/proxmox-nixos.git"
-branch = "main"

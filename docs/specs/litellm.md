@@ -1,6 +1,8 @@
 # codgician/litellm
 
-What the owner's gateway relies on from `ghcr.io/codgician/litellm:my`. `forks/litellm/check` checks each contract through the command line, configuration and HTTP only. When upstream starts to meet one by itself, its patch goes away and the contract stays.
+`ghcr.io/codgician/litellm:my` is the owner's LLM gateway, `dendro.codgician.me`. It runs on an arm64 host with [this configuration](https://github.com/codgician/serenitea-pot/tree/main/modules/nixos/services/litellm). Everything they do with models goes through it, and so does your own work: a broken release also takes away the models that could repair it. A few days behind upstream are fine.
+
+`checks/litellm` checks each need through the command line, configuration and HTTP only. When upstream starts to meet one by itself, its patch goes away and the need stays.
 
 ## litellm-copilot-reasoning-effort
 

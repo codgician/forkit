@@ -1,0 +1,1 @@
+- Pins were last compared with upstream on 2026-12-28. `actions/create-github-app-token` was at v3.3.0 and v3.5.0 was out. `checks/redrix-ec` also passes on Ubuntu 26.04, where `python3-setuptools` is no longer needed. The owner has not been asked about either.

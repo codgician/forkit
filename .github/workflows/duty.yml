@@ -1,0 +1,236 @@
+name: Duty
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 20:00 in UTC+8
+  workflow_dispatch:
+    inputs:
+      ask:
+        description: What you want done. Empty for the daily round.
+        required: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# Two sessions at once would undo each other's work.
+concurrency: duty
+
+jobs:
+  # The agent's machine. Whatever happens on it, nothing gets out but `out/`.
+  work:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up the harness
+        run: |
+          sudo curl -fsSL --retry 3 https://github.com/can1357/oh-my-pi/releases/latest/download/omp-linux-x64 -o /usr/local/bin/omp
+          sudo chmod +x /usr/local/bin/omp
+          cp -r harness "$RUNNER_TEMP/agent"
+          git config --global user.name 'galactic-batter[bot]'
+          git config --global user.email '304539431+galactic-batter[bot]@users.noreply.github.com'
+          # A test run that eats all memory must not take the machine and its records down.
+          sudo systemctl set-property --runtime agent.slice MemoryMax=13G MemorySwapMax=0
+          echo '{"exec-opts": ["native.cgroupdriver=systemd"], "cgroup-parent": "agent.slice"}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+      - name: Work
+        env:
+          ASK: ${{ inputs.ask || 'Do your daily round.' }}
+          GATEWAY_API_KEY: ${{ secrets.DENDRO_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PI_CODING_AGENT_DIR: ${{ runner.temp }}/agent
+        run: |
+          mkdir out
+          # The inner sudo is for the groups of the user, of which Docker is one.
+          sudo --preserve-env systemd-run --scope --quiet --slice=agent.slice \
+            sudo --preserve-env --user="$USER" env HOME="$HOME" PATH="$PATH" omp -p --no-title --max-time 5h --max-cost 20 \
+            "$ASK This is an unattended session. It is $(date -u +%H:%M) UTC, you have until $(date -u -d '5 hours' +%H:%M) and \$20 for models."
+      - name: Collect the changes to this repository
+        run: |
+          git add --all
+          git diff --cached --binary > out/forkit.patch
+      # What is uploaded from a public repository is public.
+      - name: Encrypt the session for the owner
+        if: always()
+        run: |
+          sudo apt-get install --yes --quiet age > /dev/null
+          tar --create --directory "$RUNNER_TEMP/agent" sessions | age --recipients-file .github/readers --output session.tar.age
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: session
+          path: session.tar.age
+      - uses: actions/upload-artifact@v7
+        with:
+          name: out
+          path: out
+
+  # A clean machine that no agent has been on. This is all that can be written to.
+  release:
+    name: release ${{ matrix.spec }}
+    needs: work
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - spec: litellm
+            upstream: https://github.com/BerriAI/litellm
+            branch: main
+            fork: codgician/litellm
+            image: ghcr.io/codgician/litellm
+            dockerfile: litellm/deploy/docker/Dockerfile
+            machine: ubuntu-24.04-arm
+          - spec: nixvirt
+            upstream: https://github.com/AshleyYakeley/NixVirt
+            branch: master
+            fork: codgician/NixVirt
+            machine: ubuntu-24.04-arm
+          - spec: proxmox-nixos
+            upstream: https://github.com/SaumonNet/proxmox-nixos
+            branch: main
+            fork: codgician/proxmox-nixos
+            machine: ubuntu-24.04-arm
+          - spec: redrix-ec
+            upstream: https://chromium.googlesource.com/chromiumos/platform/ec
+            branch: ec-legacy
+            fork: codgician/redrix-ec
+            machine: ubuntu-24.04
+    runs-on: ${{ matrix.machine }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SPEC: ${{ matrix.spec }}
+      FORK: ${{ matrix.fork }}
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: out
+          path: out
+      - name: Build it and check every need
+        id: candidate
+        env:
+          UPSTREAM: ${{ matrix.upstream }}
+          BRANCH: ${{ matrix.branch }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: |
+          git clone --quiet "https://github.com/$FORK" tree
+          cd tree
+          git fetch --quiet "$UPSTREAM" "$BRANCH:refs/upstream"
+          if [ ! -e "../out/$SPEC.bundle" ]; then
+            echo "Nothing to release."
+            exit
+          fi
+          git fetch --quiet "../out/$SPEC.bundle" my:refs/candidate
+          git checkout --quiet refs/candidate
+          git log --oneline refs/upstream..HEAD
+          # The token that publishes may write workflows, because upstream's own have to be pushed.
+          git diff --exit-code --stat refs/upstream...HEAD -- .github/workflows
+          commit=$(git rev-parse HEAD)
+
+          checks=$GITHUB_WORKSPACE/checks/$SPEC
+          if [ ! -d "$checks" ]; then
+            git merge-base --is-ancestor HEAD refs/upstream # without a check, only upstream itself
+          else
+            if [ -n "$IMAGE" ]; then
+              sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc "$AGENT_TOOLSDIRECTORY"
+              git archive HEAD | docker build --quiet --load --file "$DOCKERFILE" --tag "$IMAGE:my-${commit::8}" \
+                --label "org.opencontainers.image.revision=$commit" --label "org.opencontainers.image.source=https://github.com/$FORK" -
+              what=("$IMAGE:my-${commit::8}")
+            else
+              docker build --quiet --load --tag checks "$checks"
+              what=(--volume "$PWD:/work" --workdir /work checks)
+            fi
+            docker run --rm --volume "$checks:/forkit:ro" --entrypoint /forkit/check "${what[@]}" | tee ../results || true
+            diff <(grep -oP '^## \K\S+' "../docs/specs/$SPEC.md" | sort) <(jq -r 'select(.ok).need' ../results | sort)
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      # Tokens that can write exist only from here on, when no foreign code runs any more.
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        id: app
+        if: steps.candidate.outputs.commit && github.ref == 'refs/heads/main'
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-workflows: write
+      - name: Publish
+        if: steps.app.outputs.token
+        env:
+          COMMIT: ${{ steps.candidate.outputs.commit }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$IMAGE" ]; then
+            docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+            docker push --quiet "$IMAGE:my-${COMMIT::8}"
+            docker tag "$IMAGE:my-${COMMIT::8}" "$IMAGE:my"
+            docker push --quiet "$IMAGE:my"
+          fi
+          # shellcheck disable=SC2016 # git expands it
+          git -C tree -c credential.helper='!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f' \
+            push --force-with-lease=my:origin/my origin "$COMMIT:refs/heads/my"
+      # An agent that finds nothing to do every day would otherwise go unnoticed. GitHub mails the owner.
+      - name: Fail if upstream has been waiting for a week
+        if: always() && steps.candidate.outcome != 'skipped'
+        run: |
+          waiting=$(git -C tree log --first-parent --format=%ct refs/upstream ^origin/my | tail -n 1)
+          [ -z "$waiting" ] || echo "Waiting since $(date -u -d "@$waiting" +%F)."
+          [ -z "$waiting" ] || [ "$waiting" -gt "$(date -d '7 days ago' +%s)" ]
+
+  # The agent's notes are kept, everything else it wants here is for the owner to decide.
+  record:
+    needs: [work, release]
+    if: always() && needs.work.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      # Unlike the token of the workflow, this one may push a proposal that changes the workflow.
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        id: app
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: out
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'galactic-batter[bot]'
+          git config user.email '304539431+galactic-batter[bot]@users.noreply.github.com'
+          git apply --index --allow-empty --include='notes/*' out/forkit.patch
+          if ! git diff --cached --quiet; then
+            git commit --quiet --message "notes: what the last session learned"
+            git push --quiet origin HEAD:main
+          fi
+          git apply --index --allow-empty --exclude='notes/*' out/forkit.patch
+          if ! git diff --cached --quiet; then
+            git commit --quiet --message "Proposal of the last session"
+            git push --quiet --force origin HEAD:refs/heads/proposal
+            printf '\n\nProposed changes to this repository: %s/%s/compare/proposal?expand=1\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> out/owner.md
+          fi
+          if [ -s out/owner.md ]; then
+            gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "For you, $(date -u +%F)" --body-file out/owner.md
+          fi
