@@ -43,6 +43,7 @@ jobs:
           echo '{"exec-opts": ["native.cgroupdriver=systemd"], "cgroup-parent": "agent.slice"}' | sudo tee /etc/docker/daemon.json
           sudo systemctl restart docker
       - name: Work
+        id: work
         env:
           ASK: ${{ inputs.ask || 'Do your daily round.' }}
           GATEWAY_API_KEY: ${{ secrets.DENDRO_API_KEY }}
@@ -54,9 +55,31 @@ jobs:
           sudo --preserve-env systemd-run --scope --quiet --slice=agent.slice \
             sudo --preserve-env --user="$USER" env HOME="$HOME" PATH="$PATH" omp -p --no-title --max-time 5h --max-cost 20 \
             "$ASK This is an unattended session. It is $(date -u +%H:%M) UTC, you have until $(date -u -d '5 hours' +%H:%M) and \$20 for models."
-      - name: Collect the changes to this repository
+      # @compass evaluate-sessions
+      - name: Have another model read the session
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GATEWAY_API_KEY: ${{ secrets.DENDRO_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PI_CODING_AGENT_DIR: ${{ runner.temp }}/agent
         run: |
-          git add --all
+          omp -p --no-title --no-context-files --no-skills --no-rules --no-extensions --no-tools --tools read,grep,glob \
+            --model @evaluator --max-time 15m --max-cost 5 "$(git show "$GITHUB_SHA:harness/evaluate.md")" > "$RUNNER_TEMP/evaluation"
+          { printf '# The session of %s, read by another model\n\n' "$(date -u +%F)"; cat "$RUNNER_TEMP/evaluation"; } > notes/evaluation.md
+      - name: Collect the changes to this repository
+        if: ${{ !cancelled() }}
+        env:
+          WORK: ${{ steps.work.outcome }}
+        run: |
+          if [ "$WORK" = success ]; then
+            git add --all
+          else
+            # A session that broke off hands over nothing but its notes.
+            rm -rf out/*
+            git reset --quiet
+            git add notes
+          fi
           git diff --cached --binary > out/forkit.patch
       # What is uploaded from a public repository is public.
       - name: Encrypt the session for the owner
@@ -70,6 +93,7 @@ jobs:
           name: session
           path: session.tar.age
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: out
           path: out
@@ -240,7 +264,7 @@ jobs:
   # The agent's notes are kept, everything else it wants here is for the owner to decide.
   record:
     needs: [work, release]
-    if: always() && needs.work.result == 'success' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:
       issues: write

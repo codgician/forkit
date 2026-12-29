@@ -1,7 +1,10 @@
 setupVersion: 3
+# `exam.md` shows whether another model does better.
 modelRoles:
   default: gateway/claude-opus-5.6:medium
   task: gateway/claude-opus-5.6:medium
   smol: gateway/claude-opus-5.6:low
   # The agent `reviewer`. Of another vendor, so that it does not share blind spots.
   slow: gateway/gpt-6.2-sol:medium
+  # Reads each session when it is over, and is neither its author nor its reviewer.
+  evaluator: gateway/gpt-6.3-astra:medium

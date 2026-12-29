@@ -11,12 +11,14 @@ This repository remembers what each patch is for. Every day an agent moves the p
 - [`checks`](checks) shows that each patch still does what it is for. A new `my` replaces the old one only when all of them pass on a clean machine.
 - [`docs`](docs) also has the goal and the decisions behind this, kept with [Compass](https://github.com/codgician/compass).
 - [`AGENTS.md`](AGENTS.md) is the agent's job, [`notes`](notes) is its memory, and [`harness`](harness) picks the models.
+- When the agent is done, another model reads what it did and leaves its findings for the next day's agent. [`evaluate.md`](harness/evaluate.md) is what it is asked.
 
 ## Changing something
 
 - **Add a patch:** start an agent in this directory and point it to the pull request or branch. It writes the section and the check, and the next run puts the patch on `my`.
 - **Drop a patch:** delete its section.
 - **Add a fork:** add a row to the table and a file to `docs/specs`.
+- **Change a model or the job:** [`exam.md`](harness/exam.md) shows whether it does better.
 - **Anything else:** run the workflow with a sentence, or answer in the issue it opened.
 
 ## Going back

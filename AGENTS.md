@@ -15,7 +15,7 @@ Make each `my` match these two again. For that, find out what has changed upstre
 
 How they really use all this is public: [serenitea-pot](https://github.com/codgician/serenitea-pot) configures their servers. Look there before you decide whether something matters.
 
-`notes/` is your memory. You will not remember this session, so leave there what the next one should know, and remove what is no longer true. The last run of `.github/workflows/duty.yml` shows whether your last release went out, and warns about pull requests that still conflict. This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. Do not ask or propose again what is still open there.
+`notes/` is your memory. You will not remember this session, so leave there what the next one should know, and remove what is no longer true. `notes/evaluation.md`, if it is there, is what another model found in the last session. Check each finding at its source, act on those that hold, tell the owner if they were told something wrong, and delete the file. `@compass evaluate-sessions` The last run of `.github/workflows/duty.yml` shows whether your last release went out, and warns about pull requests that still conflict. This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. Do not ask or propose again what is still open there.
 
 ## What is theirs
 
