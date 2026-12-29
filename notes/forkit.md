@@ -1,2 +1,2 @@
-- Pins were last compared with upstream on 2026-12-29, all current except Ubuntu. That day `checks/redrix-ec/Dockerfile` was proposed to move to 26.04.
+- Pins were last compared with upstream on 2026-12-29, all current except Ubuntu. That day `checks/redrix-ec/Dockerfile` was proposed to move to 26.04 (issue #19, still open that evening).
 - The runners in `duty.yml` stay on Ubuntu 24.04: `sudo` in 26.04 is sudo-rs 0.2.13, which ignores `--preserve-env`, so the step "Work" would lose its credentials. Seen in a container of 26.04, not on a runner.
