@@ -89,10 +89,14 @@ def forget_events(fw):
     fw.falls.clear()
 
 
+def report_in_suspend(fw):
+    """Let every MKBP event through in suspend."""
+    host(fw, MKBP_WAKE_MASK, struct.pack("<BBxxI", 1, 1, 0xFFFFFFFF))
+
+
 def mkbp_awake():
     fw = running()
-    # Let every MKBP event through in suspend.
-    host(fw, MKBP_WAKE_MASK, struct.pack("<BBxxI", 1, 1, 0xFFFFFFFF))
+    report_in_suspend(fw)
     for state, lid in (("S0", 0), ("S3", 1)):
         fw.set_pin(SLP_S3_L, state == "S0")
         expect_state(fw, state)
@@ -109,6 +113,14 @@ def sci_mask():
         (mask,) = struct.unpack("<I", host(fw, GET_SCI_MASK))
         return expected & ~mask
 
+    def suspended(state, lid):
+        """Leave an MKBP event pending in suspend, by moving the lid."""
+        expect_state(fw, state)
+        forget_events(fw)
+        fw.set_pin(LID_OPEN, lid)
+        if not fw.host_events() & MKBP:
+            raise RuntimeError(f"moving the lid in {state} sets no MKBP event")
+
     fw = cold_boot()
     if lost(MKBP):
         yield "after a cold boot MKBP is not in the SCI mask"
@@ -118,22 +130,27 @@ def sci_mask():
     if missing := lost(OTHER_EVENTS | MKBP):
         yield f"after a sysjump the SCI mask lacks {missing:#x}"
 
+    report_in_suspend(fw)
     fw.set_pin(SLP_S3_L, 0)
-    expect_state(fw, "S3")
+    suspended("S3", 0)
     fw.set_pin(SLP_S3_L, 1)
     expect_state(fw, "S0")
     if lost(MKBP):
         yield "after a resume from S3 MKBP is not in the SCI mask"
+    if not fw.host_events() & MKBP:
+        yield "a resume from S3 loses a pending MKBP event"
 
     host(fw, SET_SCI_MASK, struct.pack("<I", OTHER_EVENTS))
     host(fw, HOST_SLEEP_EVENT, S0IX_SUSPEND)
     fw.set_pin(SLP_S0IX_L, 0)
-    expect_state(fw, "S0ix")
+    suspended("S0ix", 1)
     fw.set_pin(SLP_S0IX_L, 1)
     host(fw, HOST_SLEEP_EVENT, S0IX_RESUME)
     expect_state(fw, "S0")
     if missing := lost(OTHER_EVENTS | MKBP):
         yield f"after a resume from S0ix the SCI mask lacks {missing:#x}"
+    if not fw.host_events() & MKBP:
+        yield "a resume from S0ix loses a pending MKBP event"
 
 
 def backlight():

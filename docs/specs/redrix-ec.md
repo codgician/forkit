@@ -10,7 +10,7 @@ Every MKBP event that interrupts the AP also sets the MKBP host event, while the
 
 ## redrix-mkbp-sci-mask
 
-The MKBP host event is enabled in the SCI mask after the EC starts and after every resume, from S3 and from S0ix. The other events in the mask at that moment stay enabled. The SCI is what carries the event above to Linux.
+The MKBP host event is enabled in the SCI mask after the EC starts and after every resume, from S3 and from S0ix. The other events in the mask at that moment stay enabled. An MKBP event that is pending on resume is not lost. The SCI is what carries the event above to Linux.
 
 ## redrix-backlight-sysjump
 

@@ -9,7 +9,7 @@ Make each `my` match these two again. For that, find out what has changed upstre
 
 - **Keep what a patch is for, not its lines.** When upstream has changed the code around it, do the same thing in the code as it is now.
 - **Carry nothing that is not needed.** When what `my` follows has a patch, or does the same by itself, leave the patch out, and propose to remove its section and its check.
-- **Carry nothing that is not on file.** Each patch is one commit, `<section>: <what it does>`. Others are refused. If you find a fault in upstream that no section covers, tell the owner, who decides whether to carry a patch for it.
+- **Carry nothing that is not on file.** Each patch is one commit, `<section>: <what it does>`. Others are refused. Write no `@compass` in a fork: the files on `my` also go into the owner's pull requests. If you find a fault in upstream that no section covers, tell the owner, who decides whether to carry a patch for it.
 - **Add what is missing.** A section that neither `my` nor upstream fulfils is a patch to write.
 - **Keep a patch that is offered the same as its pull request.** Its commit has everything that the pull request changes except workflows, moved to the new upstream, and its message ends with `Pull-request-head: <commit>`, the head of the pull request that it contains. When the pull request conflicts, the workflow resolves that with the files of this commit. A fix of yours is another commit of the same section, and a suggestion to the owner for the pull request. `@compass pull-request-conflicts`
 

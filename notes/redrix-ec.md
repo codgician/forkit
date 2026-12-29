@@ -1,5 +1,5 @@
 - The emulator in `checks/redrix-ec` gets stuck on arm64 machines. x86-64 works.
 - The two MKBP patches and the backlight one come from acd407/chrome-ec, `redrix-pch-wake` from MrChromebox/chrome-ec 063d66e012cd. The charge limit is the owner's own.
-- On 2026-12-29 a reviewer found two faults that were fixed in the commits of `redrix-charge-limit` (a raised ceiling during a port switch) and `redrix-mkbp-sci-mask` (the hook on resume has to run before `clear_non_sci_events()`). `checks/` does not cover them; the first has a test in `test/charge_manager.c`.
+- On 2026-12-29 a reviewer found two faults that were fixed in the commits of `redrix-charge-limit` (a raised ceiling during a port switch) and `redrix-mkbp-sci-mask` (the hook on resume has to run before `clear_non_sci_events()`). `checks/` covers only the second; the first has a test in `test/charge_manager.c`.
 - Setting the mask that early can let the AP see an unrelated pending event, such as `AC_CONNECTED`, on resume. Left as it is: better than losing the MKBP event.
 - That MKBP events such as a stylus do not move the PCH wake pin is what the spec asks for. The owner was told on 2026-12-29.
