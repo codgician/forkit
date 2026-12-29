@@ -7,7 +7,7 @@ import random
 import secrets
 import unittest
 
-from gateway import Gateway, Provider
+from gateway import ANSWER, Gateway, Provider, read_answer
 
 HELLO = [{"role": "user", "content": "hello"}]
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
@@ -59,10 +59,11 @@ def tearDownModule():
 
 class Case(unittest.TestCase):
     def sent(self, path, **body):
-        """Send a request through the gateway and return what the provider received."""
+        """Send a request through the gateway, expect the whole answer, and return what the provider received."""
         before = len(provider.requests)
-        status, answer = gateway.post(path, **body)
-        self.assertEqual(status, 200, answer[:600])
+        status, reply = gateway.post(path, **body)
+        self.assertEqual(status, 200, reply[:600])
+        self.assertEqual(read_answer(path, body.get("stream"), reply), ANSWER, reply[-600:])
         self.assertEqual(len(provider.requests), before + 1, "expected exactly one upstream request")
         return provider.requests[-1]
 

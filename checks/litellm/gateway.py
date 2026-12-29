@@ -17,6 +17,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = "sk-acceptance"
+WORDS = ["The ", "whole ", "answer."]
+ANSWER = "".join(WORDS)
 # Taken from where they are deployed, so that these checks never pass on a stale copy.
 HOOKS_URL = "https://raw.githubusercontent.com/codgician/serenitea-pot/main/modules/nixos/services/litellm/hooks/"
 
@@ -25,6 +27,72 @@ def fetch_hooks(directory):
     for name in ("claude_oauth_hook.py", "google_ai_plan_provider.py"):
         with urllib.request.urlopen(HOOKS_URL + name, timeout=30) as response:
             (directory / name).write_bytes(response.read())
+
+
+def messages_api(model):
+    """An answer of the Messages API, and the events that stream it."""
+    message = {"id": "msg_1", "type": "message", "role": "assistant", "model": model, "content": [{"type": "text", "text": ANSWER}],
+               "stop_reason": "end_turn", "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 3}}
+    return message, [
+        {"type": "message_start", "message": {**message, "content": [], "stop_reason": None}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+        *({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": word}} for word in WORDS),
+        {"type": "content_block_stop", "index": 0},
+        {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None}, "usage": {"output_tokens": 3}},
+        {"type": "message_stop"},
+    ]
+
+
+def responses_api(model):
+    """An answer of the Responses API, and the events that stream it."""
+    part = {"type": "output_text", "text": ANSWER, "annotations": []}
+    item = {"type": "message", "id": "m1", "role": "assistant", "status": "completed", "content": [part]}
+    response = {"id": "resp_1", "object": "response", "created_at": 1, "model": model, "status": "completed", "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
+                "output": [item], "usage": {"input_tokens": 1, "output_tokens": 3, "total_tokens": 4}}
+    place = {"item_id": "m1", "output_index": 0, "content_index": 0}
+    events = [
+        {"type": "response.created", "response": {**response, "status": "in_progress", "output": [], "usage": None}},
+        {"type": "response.output_item.added", "output_index": 0, "item": {**item, "status": "in_progress", "content": []}},
+        {"type": "response.content_part.added", **place, "part": {**part, "text": ""}},
+        *({"type": "response.output_text.delta", **place, "delta": word} for word in WORDS),
+        {"type": "response.output_text.done", **place, "text": ANSWER},
+        {"type": "response.content_part.done", **place, "part": part},
+        {"type": "response.output_item.done", "output_index": 0, "item": item},
+        {"type": "response.completed", "response": response},
+    ]
+    return response, [{**event, "sequence_number": number} for number, event in enumerate(events)]
+
+
+def chat_api(model):
+    """An answer of the Chat Completions API, and the chunks that stream it."""
+    base = {"id": "c1", "created": 1, "model": model}
+    choices = [*({"delta": {"role": "assistant", "content": word}, "finish_reason": None} for word in WORDS), {"delta": {}, "finish_reason": "stop"}]
+    return ({**base, "object": "chat.completion", "choices": [{"index": 0, "message": {"role": "assistant", "content": ANSWER}, "finish_reason": "stop"}],
+             "usage": {"prompt_tokens": 1, "completion_tokens": 3, "total_tokens": 4}},
+            [{**base, "object": "chat.completion.chunk", "choices": [{"index": 0, **choice}]} for choice in choices])
+
+
+def api_of(path):
+    return messages_api if "/messages" in path else responses_api if "/responses" in path else chat_api
+
+
+def read_answer(path, stream, reply):
+    """What a caller reads in the reply. A stream that does not end as its API says is not an answer."""
+    api = api_of(path)
+    if not stream:
+        reply = json.loads(reply)
+        if api is messages_api:
+            return "".join(block["text"] for block in reply["content"])
+        if api is responses_api:
+            return "".join(part["text"] for item in reply["output"] for part in item["content"])
+        return reply["choices"][0]["message"]["content"]
+    events = [json.loads(line[6:]) for line in reply.splitlines() if line.startswith("data: {")]
+    last = events[-1].get("type") if events else None
+    if api is messages_api:
+        return last == "message_stop" and "".join(event["delta"]["text"] for event in events if event["type"] == "content_block_delta")
+    if api is responses_api:
+        return last == "response.completed" and "".join(event["delta"] for event in events if event["type"] == "response.output_text.delta")
+    return reply.rstrip().endswith("data: [DONE]") and "".join(choice["delta"].get("content") or "" for event in events for choice in event.get("choices", []))
 
 
 class Provider:
@@ -42,22 +110,12 @@ class Provider:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
                 provider.requests.append({"path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body})
-                model, stream = body.get("model"), body.get("stream")
-                if "/messages" in self.path:
-                    return self.reply(200, {"id": "msg_1", "type": "message", "role": "assistant", "model": model, "content": [{"type": "text", "text": "ok"}],
-                                            "stop_reason": "end_turn", "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}})
-                if "/responses" in self.path:
-                    return self.reply(200, {"id": "resp_1", "object": "response", "created_at": 1, "model": model, "status": "completed", "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
-                                            "output": [{"type": "message", "id": "m1", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "ok", "annotations": []}]}],
-                                            "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}})
-                base = {"id": "c1", "created": 1, "model": model}
-                if stream:
-                    chunks = [{**base, "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "ok"}, "finish_reason": None}]},
-                              {**base, "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]
-                    data = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
-                    return self.reply(200, data.encode(), "text/event-stream")
-                self.reply(200, {**base, "object": "chat.completion", "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
-                                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+                api = api_of(self.path)
+                answer, events = api(body.get("model"))
+                if not body.get("stream"):
+                    return self.reply(200, answer)
+                data = "".join((f"event: {event['type']}\n" if "type" in event else "") + f"data: {json.dumps(event)}\n\n" for event in events)
+                self.reply(200, (data + "data: [DONE]\n\n" * (api is chat_api)).encode(), "text/event-stream")
 
             def reply(self, status, body, kind="application/json"):
                 data = body if isinstance(body, bytes) else json.dumps(body).encode()

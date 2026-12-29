@@ -2,7 +2,7 @@
 
 The owner's LLM gateway, `dendro.codgician.me`, is `ghcr.io/codgician/litellm:my` on an arm64 host with [this configuration](https://github.com/codgician/serenitea-pot/tree/main/modules/nixos/services/litellm). Everything they do with models goes through it, and so does your own work: a broken release also takes away the models that could repair it. A few days behind upstream are fine.
 
-`checks/litellm` checks each section through the command line, configuration and HTTP only.
+`checks/litellm` checks each section through the command line, configuration and HTTP only. Every request in it has to bring back the whole answer, streamed or not.
 
 ## litellm-copilot-reasoning-effort
 
