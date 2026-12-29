@@ -1,2 +1,2 @@
-- The commit on `my` still has its old name, `forkit: patches/aarch64-linux`. The next release has to name it after its section. It also has only the first of the two commits of #116. The second one changes `checks/checks.nix`, `flake.nix` and a workflow.
+- The release of 2026-12-29 has both commits of #116 in one, without the workflow. `nix flake check` of it also passed on x86-64.
 - The check uses the nixpkgs that upstream locks (24.11), but the owner's hosts override it with their own. On 2026-12-28 it also passed with theirs (26.11, put into the `flake.nix` of a copy).
