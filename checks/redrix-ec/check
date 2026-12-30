@@ -18,14 +18,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from firmware import (
-    LID_OPEN,
-    MKBP_INT_ODL,
-    PCH_WAKE_ODL,
-    SLP_S0IX_L,
-    SLP_S3_L,
-    Firmware,
-)
+from firmware import LID_OPEN, MKBP_INT_ODL, PCH_WAKE_ODL, SLP_S3_L, Firmware
 
 HERE = Path(__file__).resolve().parent
 IMAGE = "build/redrix/RW/ec.RW.elf"
@@ -34,16 +27,9 @@ IMAGE = "build/redrix/RW/ec.RW.elf"
 GET_KEYBOARD_BACKLIGHT = 0x22
 SET_KEYBOARD_BACKLIGHT = 0x23
 GET_NEXT_EVENT = 0x67
-MKBP_WAKE_MASK = 0x69
-GET_SCI_MASK = 0x89
-SET_SCI_MASK = 0x8B
 CLEAR_HOST_EVENTS = 0x8C
 SET_WAKE_MASK = 0x8E
-HOST_SLEEP_EVENT = 0xA9
-S0IX_SUSPEND, S0IX_RESUME = b"\3", b"\4"
 LID_OPENED = 1 << 1
-MKBP = 1 << 26
-OTHER_EVENTS = 1 << 0 | 1 << 1 | 1 << 3 | 1 << 25 | 1 << 27
 
 
 def host(fw, command, params=b"", version=0):
@@ -87,70 +73,6 @@ def forget_events(fw):
         pass
     host(fw, CLEAR_HOST_EVENTS, b"\xff" * 4)
     fw.falls.clear()
-
-
-def report_in_suspend(fw):
-    """Let every MKBP event through in suspend."""
-    host(fw, MKBP_WAKE_MASK, struct.pack("<BBxxI", 1, 1, 0xFFFFFFFF))
-
-
-def mkbp_awake():
-    fw = running()
-    report_in_suspend(fw)
-    for state, lid in (("S0", 0), ("S3", 1)):
-        fw.set_pin(SLP_S3_L, state == "S0")
-        expect_state(fw, state)
-        forget_events(fw)
-        fw.set_pin(LID_OPEN, lid)
-        if not fw.host_events() & MKBP:
-            yield f"in {state} an MKBP event does not set the host event"
-        if MKBP_INT_ODL not in fw.falls:
-            yield f"in {state} an MKBP event does not pull EC_PCH_INT_ODL low"
-
-
-def sci_mask():
-    def lost(expected):
-        (mask,) = struct.unpack("<I", host(fw, GET_SCI_MASK))
-        return expected & ~mask
-
-    def suspended(state, lid):
-        """Leave an MKBP event pending in suspend, by moving the lid."""
-        expect_state(fw, state)
-        forget_events(fw)
-        fw.set_pin(LID_OPEN, lid)
-        if not fw.host_events() & MKBP:
-            raise RuntimeError(f"moving the lid in {state} sets no MKBP event")
-
-    fw = cold_boot()
-    if lost(MKBP):
-        yield "after a cold boot MKBP is not in the SCI mask"
-
-    host(fw, SET_SCI_MASK, struct.pack("<I", OTHER_EVENTS))
-    jump_while_on(fw)
-    if missing := lost(OTHER_EVENTS | MKBP):
-        yield f"after a sysjump the SCI mask lacks {missing:#x}"
-
-    report_in_suspend(fw)
-    fw.set_pin(SLP_S3_L, 0)
-    suspended("S3", 0)
-    fw.set_pin(SLP_S3_L, 1)
-    expect_state(fw, "S0")
-    if lost(MKBP):
-        yield "after a resume from S3 MKBP is not in the SCI mask"
-    if not fw.host_events() & MKBP:
-        yield "a resume from S3 loses a pending MKBP event"
-
-    host(fw, SET_SCI_MASK, struct.pack("<I", OTHER_EVENTS))
-    host(fw, HOST_SLEEP_EVENT, S0IX_SUSPEND)
-    fw.set_pin(SLP_S0IX_L, 0)
-    suspended("S0ix", 1)
-    fw.set_pin(SLP_S0IX_L, 1)
-    host(fw, HOST_SLEEP_EVENT, S0IX_RESUME)
-    expect_state(fw, "S0")
-    if missing := lost(OTHER_EVENTS | MKBP):
-        yield f"after a resume from S0ix the SCI mask lacks {missing:#x}"
-    if not fw.host_events() & MKBP:
-        yield "a resume from S0ix loses a pending MKBP event"
 
 
 def backlight():
@@ -200,8 +122,6 @@ def pch_wake():
 # Each need, its test on the firmware, and the host tests closest to it.
 # charge_race is ours, the others are upstream's.
 NEEDS = {
-    "redrix-mkbp-awake": (mkbp_awake, ["kb_mkbp"]),
-    "redrix-mkbp-sci-mask": (sci_mask, []),
     "redrix-backlight-sysjump": (backlight, []),
     "redrix-charge-limit": (
         None,

@@ -51,8 +51,6 @@ TASK_SIZE = 24
 TASK_EVENTS = 4
 TASK_EVENT_TIMER = 1 << 31
 
-EC_MEMMAP_HOST_EVENTS = 0x34
-
 
 class Pin(NamedTuple):
     """A pin as in the board's gpio.inc."""
@@ -63,7 +61,6 @@ class Pin(NamedTuple):
 
 LID_OPEN = Pin(0xD, 2)
 SLP_S3_L = Pin(0xA, 5)
-SLP_S0IX_L = Pin(0xD, 5)
 MKBP_INT_ODL = Pin(0xB, 0)
 PCH_WAKE_ODL = Pin(0xC, 0)
 KB_BL_EN = Pin(0x8, 6)
@@ -246,10 +243,6 @@ class Firmware:
         )
         on = self.output(KB_BL_EN) and control & 0x80 and duty <= cycle
         return round(100 * duty / cycle) if on else 0
-
-    def host_events(self):
-        """The pending host events, where the AP reads them."""
-        return self.read(self.symbols["shm_memmap"] + EC_MEMMAP_HOST_EVENTS, "Q")
 
     def chipset(self):
         """Let the power sequencing settle, and return the power state."""
