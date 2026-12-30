@@ -1,6 +1,7 @@
 - The emulator in `checks/redrix-ec` got stuck on arm64 with unicorn 2.0 of Ubuntu 24.04. With 2.1.4 of 26.04 all sections passed on arm64 on 2026-12-30.
 - The two MKBP patches and the backlight one come from acd407/chrome-ec, `redrix-pch-wake` from MrChromebox/chrome-ec 063d66e012cd. The charge limit is the owner's own.
-- acd407 took both MKBP patches back in September 2026 and restores the interrupt with a kernel module instead, [cros-ec-sync-irq-dkms](https://github.com/acd407/cros-ec-sync-irq-dkms). odette's configuration has nothing like that yet (2026-12-30).
+- acd407 took both MKBP patches back in September 2026, because the interrupt is the better way. MrChromebox coreboot declares it to Linux again since 17c42ddb1c9 (2026-09-30). odette has that: on 2026-12-30 its interrupt 103 (`chromeos-ec`, the EC's `GPP_F17`) was registered and had fired 98 times in 7 minutes. The volume buttons without the patches were not tried. The owner was asked that day whether both can go.
+- On 2026-12-30 odette ran coreboot 53987e624aeb, which needs `redrix-pch-wake`, with EC firmware from September (88efcc84), which has neither that nor `redrix-charge-limit`.
 - On 2026-12-29 a reviewer found two faults that were fixed in the commits of `redrix-charge-limit` (a raised ceiling during a port switch) and `redrix-mkbp-sci-mask` (the hook on resume has to run before `clear_non_sci_events()`). `checks/` covers only the second; the first has a test in `test/charge_manager.c`.
 - Setting the mask that early can let the AP see an unrelated pending event, such as `AC_CONNECTED`, on resume. Left as it is: better than losing the MKBP event.
 - That MKBP events such as a stylus do not move the PCH wake pin is what the spec asks for. The owner was told on 2026-12-29.

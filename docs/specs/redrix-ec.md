@@ -6,9 +6,9 @@ The override that other forks have, which lets the EC enter USB-PD alternate mod
 
 ## redrix-mkbp-awake
 
-The side volume buttons, the tablet mode switch and other things that the EC reports as MKBP events reach Linux. The EC announces them with a GPIO interrupt, but MrChromebox coreboot [no longer tells Linux about it](https://github.com/acd407/chrome-ec/commit/021495ee06). So every such event also sets the MKBP host event, while the AP is awake as well as in suspend. The GPIO still fires too.
+The side volume buttons, the tablet mode switch and other things that the EC reports as MKBP events reach Linux. The EC announces them with a GPIO interrupt, which MrChromebox coreboot did not pass on to Linux. So every such event also sets the MKBP host event, while the AP is awake as well as in suspend. The GPIO still fires too.
 
-This patch and `redrix-mkbp-sci-mask` work around that, at a price: a host event that is left over can wake the laptop too early after it was suspended. When coreboot or odette's kernel sets up the interrupt, both can go.
+This patch and `redrix-mkbp-sci-mask` work around that, at a price: a host event that is left over can [wake the laptop too early](https://github.com/acd407/chrome-ec/commit/021495ee06) after it was suspended. coreboot passes the interrupt on again since [2026-09-30](https://github.com/MrChromebox/coreboot/commit/17c42ddb1c9), so both patches can go when the owner agrees.
 
 ## redrix-mkbp-sci-mask
 
