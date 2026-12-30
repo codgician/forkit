@@ -55,7 +55,7 @@ jobs:
           PI_CODING_AGENT_DIR: ${{ runner.temp }}/agent
         run: |
           mkdir out
-          gh issue list --author app/github-actions --json body --jq '.[0].body // empty' > out/owner.md
+          gh api "repos/$GITHUB_REPOSITORY/issues" --jq '[.[] | select(.user.login == "github-actions[bot]")][0].body // empty' > out/owner.md
           # The inner sudo is for the groups of the user, of which Docker is one.
           sudo --preserve-env systemd-run --scope --quiet --slice=agent.slice \
             sudo --preserve-env --user="$USER" env HOME="$HOME" PATH="$PATH" omp -p --no-title --max-time 5h --max-cost 20 \
@@ -142,6 +142,7 @@ jobs:
           git apply --index --allow-empty --include='notes/*' out/forkit.patch
           if ! git diff --cached --quiet; then
             git commit --quiet --message "notes: what the last session learned"
+            git pull --quiet --rebase origin main # the owner may have pushed since the session started
             git push --quiet origin HEAD:main
           fi
           git apply --index --allow-empty --exclude='notes/*' out/forkit.patch
@@ -157,10 +158,10 @@ jobs:
           ASKED_IN: ${{ github.event.issue.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          issue=$(gh issue list --author app/github-actions --json number --jq '.[0].number // empty')
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues" --jq '[.[] | select(.user.login == "github-actions[bot]")][0].number // empty')
           if [ -s out/owner.md ] && [ -n "$issue" ]; then
             gh issue edit "$issue" --body-file out/owner.md
-          elif [ -s out/owner.md ]; then
+          elif [ -s out/owner.md ] || { [ -s out/answer.md ] && [ -z "$ASKED_IN$issue" ]; }; then
             issue=$(gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title 'What I need from you' --body-file out/owner.md)
           fi
           if [ -s out/answer.md ]; then

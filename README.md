@@ -28,6 +28,8 @@ flowchart LR
 - **Change a model or the job:** [`exam.md`](harness/exam.md) shows whether it does better.
 - **Anything else:** comment in the issue, or run the workflow with a sentence.
 
+If only the publishing failed, re-run the failed job. For a week it still has what the session handed over.
+
 ## Going back
 
 Every released image keeps its tag. This needs no model, which matters because the models come through LiteLLM:
