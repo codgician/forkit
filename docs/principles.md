@@ -1,5 +1,11 @@
 # Principles
 
+## purpose-not-process
+
+This repository is there to make an agent understand what the owner maintains and why, not to lay down how it works. Whatever fixes the agent's steps keeps a better model from doing better.
+
+- Boundary: What goes live still has to pass `checks/` on a machine that no agent has used.
+
 ## speed-over-safety
 
 Only the owner uses this. A change goes live after the checks that take minutes, and what breaks is rolled back or fixed next. Nothing is kept for compatibility.

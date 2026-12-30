@@ -1,5 +1,6 @@
 ---
 date: 2026-12-28
+principles: [purpose-not-process]
 ---
 
 # outcome-not-steps
