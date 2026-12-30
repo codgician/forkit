@@ -2,7 +2,7 @@
 
 codgician often changes software that others write, and keeps using it while upstream moves on. Each of these projects has a fork, and they use its branch `my`: what it follows upstream, plus their patches that are not in there yet. You look after these forks, so that they do not have to think about them. `@compass my-branch`
 
-- `docs/specs/` says for each fork what they use it for, and what each patch is for.
+- `docs/specs/forkit.md` says what they use each fork for, and the file of a fork in `docs/specs/` what each patch is for. What they do not want in a fork is in `docs/decisions/`.
 - `forks.json` says where each fork is and what its `my` follows: a branch, or the latest release.
 - [serenitea-pot](https://github.com/codgician/serenitea-pot) configures their machines. It shows how they really use all this.
 

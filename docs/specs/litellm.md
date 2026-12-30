@@ -1,9 +1,5 @@
 # codgician/litellm
 
-Everything the owner does with models goes through their gateway, `dendro.codgician.me`, and so does your own work. It is `ghcr.io/codgician/litellm:my` on an arm64 host with [this configuration](https://github.com/codgician/serenitea-pot/tree/main/modules/nixos/services/litellm). A broken release also takes away the models that could repair it, so a few days behind upstream are better than a gateway that fails.
-
-`checks/litellm` tests each section through the command line, configuration and HTTP only. Every request in it has to bring back the whole answer, streamed or not.
-
 ## litellm-copilot-reasoning-effort
 
 The owner picks in their client how hard a model should think, and that takes effect for the models that they get through GitHub Copilot, whoever makes them. Upstream drops the choice for every Copilot chat model that is not from OpenAI, without an error, so the owner gets less thinking than they asked for and does not notice.
