@@ -38,7 +38,7 @@ judge() {
       comm -23 - <(sed -n 's/^## //p' "$root/docs/specs/$fork.md" | sort))
     [ -z "$found" ] || refuse "docs/specs/$fork.md has no section for these commits: ${found//$'\n'/, }"
   else
-    # @compass pull-request-conflicts
+    # @compass pull-request-upkeep
     git fetch --quiet --no-tags "$upstream" +HEAD:refs/upstream/HEAD
     git merge-base --is-ancestor "$old" "$new" || refuse "$1 has to contain what is published in it."
     known+=("$old")

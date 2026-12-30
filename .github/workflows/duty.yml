@@ -25,7 +25,7 @@ jobs:
   # The agent's machine. Whatever happens on it, nothing gets out but `out/`.
   work:
     if: github.event_name != 'issue_comment' || github.event.comment.user.login == github.repository_owner
-    runs-on: ubuntu-24.04-arm # the architecture of the released image
+    runs-on: ubuntu-24.04-arm # the architecture of the released image, @compass ubuntu-sudo-preserve-env
     timeout-minutes: 350
     permissions:
       actions: read
@@ -70,8 +70,7 @@ jobs:
           else
             # What a session that broke off has handed over is complete, but what it wrote may not be.
             rm -f out/*.md
-            git reset --quiet
-            git add notes
+            git reset --quiet "$GITHUB_SHA"
           fi
           git diff --cached --binary "$GITHUB_SHA" > out/forkit.patch
       # What is uploaded from a public repository is public.
@@ -134,18 +133,19 @@ jobs:
             exit 1
           fi
       # From here on the files are those of the agent, so none of them is run.
-      - name: Keep the notes and propose the other changes
+      - name: Keep the facts and propose the other changes
         if: ${{ !cancelled() }}
         run: |
           git config user.name 'galactic-batter[bot]'
           git config user.email '304539431+galactic-batter[bot]@users.noreply.github.com'
-          git apply --index --allow-empty --include='notes/*' out/forkit.patch
+          # @compass agent-writes-facts
+          git apply --index --allow-empty --include='docs/facts/*' out/forkit.patch
           if ! git diff --cached --quiet; then
-            git commit --quiet --message "notes: what the last session learned"
+            git commit --quiet --message "facts: what the last session learned"
             git pull --quiet --rebase origin main # the owner may have pushed since the session started
             git push --quiet origin HEAD:main
           fi
-          git apply --index --allow-empty --exclude='notes/*' out/forkit.patch
+          git apply --index --allow-empty --exclude='docs/facts/*' out/forkit.patch
           if ! git diff --cached --quiet; then
             git commit --quiet --message "Proposal of the last session"
             git push --quiet origin "HEAD:refs/heads/proposal-$GITHUB_RUN_ID"

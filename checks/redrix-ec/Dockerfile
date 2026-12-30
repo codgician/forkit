@@ -1,3 +1,4 @@
+# @compass unicorn-on-arm64
 FROM ubuntu:26.04
 
 RUN apt-get update \

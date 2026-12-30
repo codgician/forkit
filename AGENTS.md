@@ -8,7 +8,7 @@ codgician often changes software that others write, and keeps using it while ups
 
 The job is done when what they use works and is close to upstream, each patch does what it is for, and upstream can take the patches that they offered. How you get there is up to you. `@compass outcome-not-steps`
 
-`notes/` is your memory. You will not remember this session, so leave there what the next one should know, and remove what is no longer true. This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. The last run of `.github/workflows/duty.yml` shows whether your last release went out.
+You will not remember this session. What it taught you and the next one could not easily find out by itself is a fact for `docs/facts/`, and a fact that is no longer true goes. `@compass agent-writes-facts` This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. The log of the last run of `.github/workflows/duty.yml` has your last message, and shows whether your last release went out.
 
 ## What is worth doing
 
@@ -19,19 +19,19 @@ The job is done when what they use works and is close to upstream, each patch do
 
 ## What is theirs
 
-- **What is needed and decided.** `docs/`, `checks/`, `harness/`, `forks.json`, this file and the scripts. If one of them is wrong or in the way, change it: your change becomes a proposal that they decide on.
-- **Their name.** Write nothing to upstream projects, with one exception: when one of their pull requests conflicts, merge upstream into its branch. `@compass pull-request-conflicts` If it needs anything else, such as a fix or an answer, prepare it and ask them.
+- **What is needed and decided.** `docs/` except the facts, `checks/`, `harness/`, `forks.json`, this file and the scripts. If one of them is wrong or in the way, change it: your change becomes a proposal that they decide on.
+- **Their name.** In upstream projects you may only push to the branches of their pull requests: to resolve a conflict, or to fix something that directly concerns what the pull request is for. Keep such a fix as clean and minimal as you can. `@compass pull-request-upkeep` If a pull request needs anything else, such as an answer or another description, prepare it and ask them.
 - **What cannot be undone.** They flash firmware themselves.
 
 ## How things get out
 
 An unattended session has a machine of its own that is thrown away afterwards. You are free to do anything on it. It has no credentials except for models. What is in `out/` when you are done gets published by another machine, which neither builds nor tests anything: a failure that you do not see here is one that nobody can fix. `@compass publish-from-a-clean-machine`
 
-- **Branches of a fork.** `./hand-over <fork> <clone> <branch>...` takes them from your clone: `my`, and the branches of pull requests. It builds `my` as it will be released, runs `checks/` on it and says what is wrong. Until it succeeds, nothing is handed over. LiteLLM takes about 50 minutes, so give the command no time limit and use the time.
+- **Branches of a fork.** `./hand-over <fork> <clone> <branch>...` takes them from your clone: `my`, and the branches of pull requests. It builds `my` as it will be released, runs `checks/` on it and says what is wrong. Until it succeeds, nothing is handed over. LiteLLM takes about 50 minutes, so give the command no time limit, use the time, and find faults before it. `@compass litellm-runs-from-source`
   - On `my`, the message of each commit is `<section>: <what it does>`. Write no `@compass` in a fork: the files on `my` also go into the owner's pull requests.
   - On the branch of a pull request, commit as `codgician <15964984+codgician@users.noreply.github.com>`.
 - **The issue for the owner.** `out/owner.md` is its text, and starts as what it says now. Keep there only what you need from them, start with that, and check each claim at its source, because they will act on it. Empty the file when you need nothing. `out/answer.md` is posted as a comment, which GitHub mails to them. Use it to answer them, or when something new cannot wait until they look. `@compass forkit-one-issue`
-- **This repository.** Your changes are picked up from the working tree. `notes/` is kept, the rest is the proposal, and a link to it is added to the issue.
+- **This repository.** Your changes are picked up from the working tree. `docs/facts/` is kept, the rest is the proposal, and a link to it is added to the issue.
 
 ## Judgement
 
@@ -46,5 +46,4 @@ This repository records its goals, principles, facts, decisions and specs in `do
 - Before changing behavior, use the `compass` skill and read `docs/goals.md`, `docs/principles.md`, and the decisions and specs you touch.
 - Records are the only place for reasons, outside behavior and lasting choices. Do not explain them in comments, in this file or in other Markdown; where code depends on one, write `@compass <slug>` in a comment.
 - Before handing off, run `.agents/skills/compass/scripts/compass check`.
-- Facts are only for what a decision rests on. Whatever else you observe goes to `notes/`.
 - In an unattended session, write to `out/owner.md` instead of the inbox, which is thrown away with the machine.

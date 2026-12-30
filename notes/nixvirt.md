@@ -1,2 +1,0 @@
-- The release of 2026-12-29 has both commits of #116 in one, without the workflow. `nix flake check` of it also passed on x86-64.
-- The check uses the nixpkgs that upstream locks (24.11), but the owner's hosts override it with their own. On 2026-12-28 it also passed with theirs (26.11, put into the `flake.nix` of a copy).

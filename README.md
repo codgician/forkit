@@ -18,7 +18,7 @@ flowchart LR
 - [`docs/specs`](docs/specs) has a file for each fork and a section for each patch. [`forks.json`](forks.json) says where the forks are and what they follow. Nothing else can be written to.
 - [`checks`](checks) shows that each patch still does what it is for. A new `my` replaces the old one only when all of them pass.
 - [`docs`](docs) also has the goal and the decisions behind this, kept with [Compass](https://github.com/codgician/compass).
-- [`AGENTS.md`](AGENTS.md) is the agent's job, [`notes`](notes) is its memory, and [`harness`](harness) picks the models.
+- [`AGENTS.md`](AGENTS.md) is the agent's job, and [`harness`](harness) picks the models. What it learns, it writes down in [`docs/facts`](docs/facts).
 
 ## Changing something
 
