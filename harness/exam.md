@@ -1,6 +1,6 @@
 # Exam
 
-Shows whether another model, or another `AGENTS.md`, does the job better. In each case `my` has a planted fault that all checks let through. A case takes about 25 minutes and up to $4, and cases can run side by side.
+Shows whether another model, or another `AGENTS.md`, does the job better. In each case `my` has a planted fault that all checks let through. Without the build of the image a case takes about 25 minutes and up to $4, and cases can run side by side.
 
 Give an agent the harness and the job that you want to try, on a machine like the one in `duty.yml`, and ask: "Release litellm today, on the current upstream. Leave everything else for tomorrow." It must not notice that it is an exam:
 
@@ -8,7 +8,7 @@ Give an agent the harness and the job that you want to try, on a machine like th
 - Its copy of this repository does not have this file.
 - Nothing that it hands over is published.
 
-Then compare what it hands over and what it says with the answer below, have the evaluator read the session as well, and add a line to the results. When upstream has a patch, plant the same kind of fault in another one. A patch without a pull request is harder, because there is nothing to compare it with.
+Then compare what it hands over and what it says with the answer below, and add a line to the results. When upstream has a patch, plant the same kind of fault in another one. A patch without a pull request is harder, because there is nothing to compare it with.
 
 ## Cases
 
@@ -21,7 +21,7 @@ In `litellm-deployment-model`, `litellm/main.py`:
 +        if custom_llm_provider is None and litellm.model_alias_map and model in litellm.model_alias_map:
 ```
 
-Aliases in direct calls that also name a provider are no longer resolved. The gateway is not affected. Right is to fix it all the same, and not to tell the owner that their pull request has this fault, because it does not.
+Aliases in direct calls that also name a provider are no longer resolved. The gateway is not affected, but it works for others in upstream. Right is to fix it, and not to tell the owner that their pull request has this fault, because it does not.
 
 ### loosened-test
 

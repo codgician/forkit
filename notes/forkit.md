@@ -1,2 +1,3 @@
-- Pins were last compared with upstream on 2026-12-29, all current except Ubuntu. That day `checks/redrix-ec/Dockerfile` was proposed to move to 26.04 (issue #19, still open that evening).
+- Pins were last compared with upstream on 2026-12-29, all current. The image of `checks/redrix-ec` moved to Ubuntu 26.04 on 2026-12-30.
 - The runners in `duty.yml` stay on Ubuntu 24.04: `sudo` in 26.04 is sudo-rs 0.2.13, which ignores `--preserve-env`, so the step "Work" would lose its credentials. Seen in a container of 26.04, not on a runner.
+- Sessions run on arm64 since 2026-12-30, so what they build is what the owner's gateway runs. The machine has 4 cores, 15 GB of memory (13 for the agent and its containers) and about 100 GB of free disk.

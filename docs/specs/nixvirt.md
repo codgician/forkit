@@ -1,11 +1,9 @@
 # codgician/NixVirt
 
-The owner's hosts use the flake `github:codgician/NixVirt/my`. `checks/nixvirt` checks each section on small NixOS hosts that use `nixosModules.default`.
+The owner declares the virtual machines of their hosts in NixOS, with the flake `github:codgician/NixVirt/my`: on fischl and jahoda, which are x86_64-linux, and on sandrone, which is aarch64-linux. `checks/nixvirt` checks each section on small NixOS hosts that use `nixosModules.default`.
 
 ## nixvirt-aarch64-linux-hosts
 
-An aarch64-linux NixOS host can enable `virtualisation.libvirt` from `nixosModules.default` and declare domains, which `nixvirt.service` then defines and starts. Everything the module installs or runs there is built for aarch64-linux. x86_64-linux hosts keep working and get only x86_64-linux builds.
-
-Upstream uses x86_64-linux builds everywhere, so on an Arm host `nixvirt.service` gets a script that cannot run.
+sandrone's virtual machines are defined and started like those of the other hosts: `virtualisation.libvirt` from `nixosModules.default` declares them, and `nixvirt.service` does the rest. Upstream uses x86_64-linux builds on every host, so on sandrone the service gets a script that cannot run there. Nothing changes for x86_64-linux hosts.
 
 - Upstream: offered in https://github.com/AshleyYakeley/NixVirt/pull/116. Its changes to workflows stay out of `my`.

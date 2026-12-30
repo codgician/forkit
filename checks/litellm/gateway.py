@@ -24,7 +24,7 @@ HOOKS_URL = "https://raw.githubusercontent.com/codgician/serenitea-pot/main/modu
 
 
 def fetch_hooks(directory):
-    for name in ("claude_oauth_hook.py", "google_ai_plan_provider.py"):
+    for name in ("claude_oauth_hook.py", "google_ai_plan_provider.py", "antigravity_provider.py"):
         with urllib.request.urlopen(HOOKS_URL + name, timeout=30) as response:
             (directory / name).write_bytes(response.read())
 
@@ -142,7 +142,7 @@ class Gateway:
         fetch_hooks(self.dir)
         # The gateway must not reach real services: the credentials are fake, and it looks them up for every request.
         env = {**os.environ, "HTTPS_PROXY": "http://127.0.0.1:9", "LITELLM_MASTER_KEY": KEY, "LITELLM_LOCAL_MODEL_COST_MAP": "True", "DO_NOT_TRACK": "True", "HOME": str(self.dir),
-               "GITHUB_COPILOT_TOKEN_DIR": str(self.dir / "github"), "GOOGLE_AI_PLAN_TOKEN_DIR": str(self.dir),
+               "GITHUB_COPILOT_TOKEN_DIR": str(self.dir / "github"), "GOOGLE_AI_PLAN_TOKEN_DIR": str(self.dir), "ANTIGRAVITY_TOKEN_DIR": str(self.dir),
                "PYTHONPATH": os.pathsep.join(map(os.path.abspath, [*filter(None, os.environ.get("PYTHONPATH", "").split(os.pathsep)), self.dir])), **environment}
         self.log = self.dir / "log"
         with self.log.open("wb") as log:

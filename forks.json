@@ -1,0 +1,24 @@
+{
+  "litellm": {
+    "fork": "codgician/litellm",
+    "upstream": "https://github.com/BerriAI/litellm",
+    "follows": "main",
+    "image": "ghcr.io/codgician/litellm",
+    "dockerfile": "litellm/deploy/docker/Dockerfile"
+  },
+  "nixvirt": {
+    "fork": "codgician/NixVirt",
+    "upstream": "https://github.com/AshleyYakeley/NixVirt",
+    "follows": "master"
+  },
+  "proxmox-nixos": {
+    "fork": "codgician/proxmox-nixos",
+    "upstream": "https://github.com/SaumonNet/proxmox-nixos",
+    "follows": "main"
+  },
+  "redrix-ec": {
+    "fork": "codgician/redrix-ec",
+    "upstream": "https://chromium.googlesource.com/chromiumos/platform/ec",
+    "follows": "ec-legacy"
+  }
+}

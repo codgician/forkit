@@ -1,6 +1,5 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
-# setuptools has the distutils that unicorn 2.0 imports.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -16,7 +15,6 @@ RUN apt-get update \
       pkg-config \
       python3 \
       python3-pyelftools \
-      python3-setuptools \
       python3-unicorn \
  && rm -rf /var/lib/apt/lists/*
 

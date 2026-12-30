@@ -1,28 +1,28 @@
 # codgician/litellm
 
-The owner's LLM gateway, `dendro.codgician.me`, is `ghcr.io/codgician/litellm:my` on an arm64 host with [this configuration](https://github.com/codgician/serenitea-pot/tree/main/modules/nixos/services/litellm). Everything they do with models goes through it, and so does your own work: a broken release also takes away the models that could repair it. A few days behind upstream are fine.
+Everything the owner does with models goes through their gateway, `dendro.codgician.me`, and so does your own work. It is `ghcr.io/codgician/litellm:my` on an arm64 host with [this configuration](https://github.com/codgician/serenitea-pot/tree/main/modules/nixos/services/litellm). A broken release also takes away the models that could repair it, so a few days behind upstream are better than a gateway that fails.
 
-`checks/litellm` checks each section through the command line, configuration and HTTP only. Every request in it has to bring back the whole answer, streamed or not.
+`checks/litellm` tests each section through the command line, configuration and HTTP only. Every request in it has to bring back the whole answer, streamed or not.
 
 ## litellm-copilot-reasoning-effort
 
-Copilot chat models that reason receive the caller's `reasoning_effort` unchanged, streaming or not. Copilot Claude models also receive `thinking`. With `drop_params` on, models that do not reason and effort levels that OpenAI's rules reject get neither.
+The owner picks in their client how hard a model should think, and that takes effect for the models that they get through GitHub Copilot, whoever makes them. Upstream drops the choice for every Copilot chat model that is not from OpenAI, without an error, so the owner gets less thinking than they asked for and does not notice.
 
-Upstream drops both for every Copilot model that is not from OpenAI, so the effort that a caller chooses has no effect.
+The choice arrives as `reasoning_effort`, or as `thinking` for Claude. [Their Copilot models](https://github.com/codgician/serenitea-pot/blob/main/modules/generic/models/providers/github/models.json) change often. On 2026-12-30 the only chat model among them was Gemini. Clients also send the choice to models that cannot use it. Those still have to answer, so there it is left out.
 
 - Upstream: offered in https://github.com/BerriAI/litellm/pull/56284
 
 ## litellm-deployment-model
 
-Deployments are configured as `<provider>/<model>`, and `model_alias_map` maps other spellings of a model to its public name. A deployment's own `<model>` can be one of those spellings. Requests still name it to the provider unchanged, on every route, and callers can use either name.
+The owner calls a model by one name, and the gateway takes the first provider that has it, subscriptions before paid APIs. Providers spell the same model differently, such as `claude-opus-5-5` and `claude-opus-5.5`, so `model_alias_map` maps every spelling to one public name. The provider still has to be asked for the model in its own spelling, on every route, because each client uses another one: Codex `/v1/responses`, Claude Code `/v1/messages`, others chat completions.
 
-In upstream, `/v1/responses` sends the public name to the provider instead, which answers 404.
+In upstream, `/v1/responses` asks the provider for the public name instead. The provider answers 404, and the gateway stops using it for a while.
 
 - Upstream: offered in https://github.com/BerriAI/litellm/pull/56648
 
 ## litellm-owner-hooks
 
-`claude_oauth_hook.py` and `google_ai_plan_provider.py`, which serenitea-pot mounts into the container, load and do their work. They import LiteLLM modules by path.
+The owner pays for subscriptions to Claude and to Google's AI, and the gateway uses them before APIs that charge for each token. Three files that serenitea-pot mounts into the container do that: `claude_oauth_hook.py`, `google_ai_plan_provider.py` and `antigravity_provider.py`. They import LiteLLM modules by path, so a release in which these have moved takes the subscriptions away.
 
 This needs no patch today. When upstream moves what they import, one bridges the gap until the hooks are adapted in serenitea-pot.
 

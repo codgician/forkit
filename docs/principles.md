@@ -4,7 +4,7 @@
 
 This repository is there to make an agent understand what the owner maintains and why, not to lay down how it works. Whatever fixes the agent's steps keeps a better model from doing better.
 
-- Boundary: What goes live still has to pass `checks/` on a machine that no agent has used.
+- Boundary: What goes live has to pass `checks/`, and the agent does not get the credentials to publish it.
 
 ## speed-over-safety
 

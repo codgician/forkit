@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# publish [--dry-run] FORK
+#
+# Publishes what `hand-over` has left in `out/` for a fork. It has the credentials, and therefore
+# runs nothing that it is given. With --dry-run it has none and only says what it would refuse.
+# @compass publish-from-a-clean-machine
+set -euo pipefail
+
+dry_run=false
+if [ "$1" = --dry-run ]; then
+  dry_run=true
+  shift
+fi
+fork=$1
+root=$(cd "$(dirname "$0")/.." && pwd)
+owner=15964984+codgician@users.noreply.github.com
+
+about() {
+  jq -r --arg fork "$fork" --arg key "$1" '.[$fork][$key] // empty' "$root/forks.json"
+}
+
+refuse() {
+  echo "$fork cannot be published: $*"
+  exit 1
+}
+
+workflows() {
+  git ls-tree -r "$1" -- .github/workflows
+}
+
+# Whether a branch may replace the published one.
+judge() {
+  local old=refs/remotes/origin/$1 new=refs/new/$1 known=(--glob='refs/upstream/*') found
+  git rev-parse --quiet --verify "$old" > /dev/null || refuse "it has no branch $1."
+  if [ "$1" = my ]; then
+    # @compass my-branch
+    found=$(git log --format=%s "$new" --not "${known[@]}" | cut -d: -f1 | sort -u |
+      comm -23 - <(sed -n 's/^## //p' "$root/docs/specs/$fork.md" | sort))
+    [ -z "$found" ] || refuse "docs/specs/$fork.md has no section for these commits: ${found//$'\n'/, }"
+  else
+    # @compass pull-request-conflicts
+    git fetch --quiet --no-tags "$upstream" +HEAD:refs/upstream/HEAD
+    git merge-base --is-ancestor "$old" "$new" || refuse "$1 has to contain what is published in it."
+    known+=("$old")
+    found=$(git log --format='%h %ae %ce' "$new" --not "${known[@]}" | awk -v owner="$owner" '$2 != owner || $3 != owner { print $1 }')
+    [ -z "$found" ] || refuse "commits in $1 have to be by codgician <$owner>: ${found//$'\n'/, }"
+  fi
+
+  [ -n "$(git rev-list -1 "$new" --not "${known[@]}")" ] || return 0
+  # The token may write workflows, because those of upstream have to be pushed. Others may not
+  # get in: each has to be the same as in one of the commits that the new ones are based on.
+  found=$(comm -23 <(workflows "$new" | sort) <(
+    git rev-list --boundary "$new" --not "${known[@]}" | sed -n 's/^-//p' |
+      while read -r commit; do workflows "$commit"; done | sort
+  ) | cut -f2)
+  [ -z "$found" ] || refuse "$1 changes ${found//$'\n'/, }"
+}
+
+publish() {
+  local commit image
+  commit=$(git rev-parse "refs/new/$1")
+  image=$(about image)
+  if [ "$1" != my ]; then
+    git push --quiet origin "$commit:refs/heads/$1"
+  else
+    if [ -n "$image" ]; then
+      skopeo copy --quiet --retry-times 3 "docker-archive:$root/out/$fork.image" "docker://$image:my-${commit::8}"
+      skopeo copy --quiet --retry-times 3 "docker://$image:my-${commit::8}" "docker://$image:my"
+    fi
+    git push --quiet --force-with-lease=my:refs/remotes/origin/my origin "$commit:refs/heads/my"
+  fi
+  echo "Published $1 of $fork: $commit"
+}
+
+tree=$(mktemp -d)
+trap 'rm -rf "$tree"' EXIT
+git clone --quiet --filter=blob:none --no-checkout "https://github.com/$(about fork)" "$tree"
+cd "$tree"
+upstream=$(about upstream)
+follows=$(about follows)
+if [ "$follows" = 'latest release' ]; then
+  latest=$(curl -fsSL --output /dev/null --write-out '%{url_effective}' "$upstream/releases/latest")
+  ref=refs/tags/${latest##*/releases/tag/}
+else
+  ref=refs/heads/$follows
+fi
+git fetch --quiet --no-tags "$upstream" "+$ref:refs/upstream/followed"
+
+if [ -e "$root/out/$fork.bundle" ]; then
+  git fetch --quiet "$root/out/$fork.bundle" '+refs/heads/*:refs/new/*'
+  mapfile -t branches < <(git for-each-ref --format='%(refname:lstrip=2)' refs/new)
+  for branch in "${branches[@]}"; do
+    judge "$branch"
+  done
+  if ! $dry_run; then
+    # shellcheck disable=SC2016 # git expands it
+    git config credential.helper '!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f'
+    for branch in "${branches[@]}"; do
+      publish "$branch"
+    done
+  fi
+fi
+
+# An agent that finds nothing to do every day would otherwise go unnoticed.
+if ! $dry_run; then
+  waiting=$(git log --first-parent --format=%ct refs/upstream/followed --not origin/my | tail -n 1)
+  # A release can be newer than all of its commits.
+  if [ -n "$waiting" ] && [ "$follows" = 'latest release' ]; then
+    waiting=$(git for-each-ref --format='%(creatordate:unix)' refs/upstream/followed)
+  fi
+  if [ -n "$waiting" ]; then
+    echo "Upstream of $fork has been waiting since $(date -u -d "@$waiting" +%F)."
+    [ "$waiting" -gt "$(date -d '7 days ago' +%s)" ]
+  fi
+fi

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# hand-over FORK CLONE BRANCH...
+#
+# Puts branches of a fork into `out/`, which is published when the session is over. They replace
+# what was handed over for this fork before. `my` is built as it will be released and has to
+# pass the checks. @compass publish-from-a-clean-machine
+set -euo pipefail
+
+fork=$1
+clone=$(realpath "$2")
+shift 2
+cd "$(dirname "$0")"
+
+new=$(mktemp -d)
+trap 'rm -rf "$new"' EXIT
+# The checks and specs that the session started with, not what it proposes instead.
+git archive "${GITHUB_SHA:-HEAD}" | tar --extract --directory "$new"
+jq --exit-status --arg fork "$fork" 'has($fork)' "$new/forks.json" > /dev/null || {
+  echo "forks.json has no $fork."
+  exit 1
+}
+mkdir "$new/out"
+touch "$new/results"
+
+about() {
+  jq -r --arg fork "$fork" --arg key "$1" '.[$fork][$key] // empty' "$new/forks.json"
+}
+
+# build DOCKER-ARGUMENT...
+build() {
+  local log
+  log=$(mktemp --tmpdir "build-$fork.XXXX.log")
+  echo "Building for $fork, see $log"
+  docker build "$@" &> "$log" || {
+    tail --lines=50 "$log"
+    echo "It does not build."
+    exit 1
+  }
+}
+
+git -C "$clone" fetch --quiet --no-tags --no-write-fetch-head "https://github.com/$(about fork)" '+refs/heads/*:refs/published/*'
+git -C "$clone" bundle create --quiet "$new/out/$fork.bundle" "${@/#/refs/heads/}" --not --glob='refs/published/*'
+"$new/.github/publish" --dry-run "$fork"
+
+if git bundle list-heads "$new/out/$fork.bundle" refs/heads/my | grep --quiet .; then
+  commit=$(git -C "$clone" rev-parse refs/heads/my)
+  image=$(about image)
+  checks=$new/checks/$fork
+  if [ -n "$image" ]; then
+    # @compass build-like-upstream
+    what=("$image:my-${commit::8}")
+    git -C "$clone" archive "$commit" | build --file "$(about dockerfile)" --tag "${what[0]}" \
+      --label "org.opencontainers.image.revision=$commit" \
+      --label "org.opencontainers.image.source=https://github.com/$(about fork)" -
+  elif [ -d "$checks" ]; then
+    mkdir "$new/tree"
+    git -C "$clone" archive "$commit" | tar --extract --directory "$new/tree"
+    build --tag "checks-$fork" "$checks"
+    what=(--volume "$new/tree:/work:ro" --workdir /work "checks-$fork")
+  fi
+  if [ -d "$checks" ]; then
+    docker run --rm --volume "$checks:/forkit:ro" --entrypoint /forkit/check "${what[@]}" | tee "$new/results" || true
+  fi
+  broken=$(jq -r 'select(.ok).need' "$new/results" | sort | comm -13 - <(sed -n 's/^## //p' "$new/docs/specs/$fork.md" | sort))
+  if [ -n "$broken" ]; then
+    echo "Not shown to hold: ${broken//$'\n'/, }"
+    exit 1
+  fi
+  if [ -n "$image" ]; then
+    docker save "${what[0]}" | zstd --quiet -T0 -o "$new/out/$fork.image"
+  fi
+fi
+
+mkdir -p out
+rm -f "out/$fork".*
+mv "$new/out/$fork".* out/
+echo "Handed over for $fork:"
+git bundle list-heads "out/$fork.bundle"

@@ -33,13 +33,17 @@ def setUpModule():
                 {"model_name": alias, "litellm_params": {"model": f"azure_ai/{deployed}", "api_base": provider.url, "api_key": "azure"}, "model_info": {"mode": "chat"}},
                 {"model_name": "claude-api", "litellm_params": {"model": "anthropic/claude-opus-5-5", "api_base": provider.url, "api_key": "os.environ/ANTHROPIC_API_KEY"}},
                 {"model_name": "google-plan", "litellm_params": {"model": "google-ai-plan/gemini-4-neon"}},
+                {"model_name": "antigravity", "litellm_params": {"model": "antigravity/gemini-4-neon"}},
             ],
             "litellm_settings": {
                 "drop_params": True,
                 "modify_params": True,
                 "model_alias_map": {deployed: alias},
                 "callbacks": ["claude_oauth_hook.proxy_handler_instance"],
-                "custom_provider_map": [{"provider": "google-ai-plan", "custom_handler": "google_ai_plan_provider.handler"}],
+                "custom_provider_map": [
+                    {"provider": "google-ai-plan", "custom_handler": "google_ai_plan_provider.handler"},
+                    {"provider": "antigravity", "custom_handler": "antigravity_provider.handler"},
+                ],
             },
             "router_settings": {"model_group_alias": {deployed: alias}, "num_retries": 0},
         },
@@ -121,8 +125,10 @@ class OwnerHooks(Case):
                 self.assertIn(tag, body)
                 self.assertNotIn(identity, body)
 
-    def test_google_plan_provider_answers(self):
-        """Without a stored login the provider refuses in its own words, which shows that its code ran."""
-        status, answer = gateway.post("/v1/chat/completions", model="google-plan", messages=HELLO)
-        self.assertEqual(status, 401, answer[:600])
-        self.assertIn("Google AI Ultra plan is not connected", answer)
+    def test_custom_providers_answer(self):
+        """Without a stored login a provider refuses in its own words, which shows that its code ran."""
+        for model, words in (("google-plan", "Google AI Ultra plan is not connected"), ("antigravity", "Antigravity is not connected")):
+            with self.subTest(model=model):
+                status, answer = gateway.post("/v1/chat/completions", model=model, messages=HELLO)
+                self.assertEqual(status, 401, answer[:600])
+                self.assertIn(words, answer)
