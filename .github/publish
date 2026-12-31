@@ -74,7 +74,8 @@ publish() {
 
 tree=$(mktemp -d)
 trap 'rm -rf "$tree"' EXIT
-git clone --quiet --filter=blob:none --no-checkout "https://github.com/$(about fork)" "$tree"
+# Maintenance in the background would still write to the clone while it is being removed.
+git clone --quiet --filter=blob:none --no-checkout --config maintenance.auto=false "https://github.com/$(about fork)" "$tree"
 cd "$tree"
 upstream=$(about upstream)
 follows=$(about follows)
