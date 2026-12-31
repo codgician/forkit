@@ -15,6 +15,11 @@ What this repository pins, such as workflow actions, the base images of the chec
 
 ## forkit-one-issue
 
-The owner hears from this repository in a single issue. Its text is what it needs from them now. The text is updated in place, and the issue is closed when there is nothing left. When they comment, a session starts at once and answers there.
+What this repository needs from the owner waits in a single issue, [#22](https://github.com/codgician/forkit/issues/22). Its text says what that is now, and changes without notifying them. It stays open when nothing is needed, and no other issue is opened. When the owner comments, a session starts at once and answers there.
 
-If upstream has been waiting for a week, the workflow fails, and GitHub mails that to the owner.
+GitHub notifies them of two things only:
+
+- **A comment.** It answers them, or it says once that something they use is broken or about to break and only they can solve it.
+- **A failed run.** The workflow `Overdue` fails on Mondays if a fork has been behind upstream for more than a week, also when `Duty` no longer runs at all. `Duty` fails only if it did not get through what their comment asked for.
+
+When anything else goes wrong in `Duty`, only the job is marked as failed. The next session sees that and makes up for it.

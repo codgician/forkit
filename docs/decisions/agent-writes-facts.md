@@ -1,6 +1,6 @@
 ---
 date: 2026-12-30
-principles: [purpose-not-process]
+principles: [purpose-not-process, quiet-unless-broken]
 depends: [publish-from-a-clean-machine]
 ---
 

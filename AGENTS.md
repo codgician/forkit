@@ -8,7 +8,7 @@ codgician often changes software that others write, and keeps using it while ups
 
 The job is done when what they use works and is close to upstream, each patch does what it is for, and upstream can take the patches that they offered. How you get there is up to you. `@compass outcome-not-steps`
 
-You will not remember this session. What it taught you and the next one could not easily find out by itself is a fact for `docs/facts/`, and a fact that is no longer true goes. `@compass agent-writes-facts` This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. The log of the last run of `.github/workflows/duty.yml` has your last message, and shows whether your last release went out.
+You will not remember this session. What it taught you and the next one could not easily find out by itself is a fact for `docs/facts/`, and a fact that is no longer true goes. `@compass agent-writes-facts` This repository's issues hold what you last asked the owner and what they answered. Only what codgician writes there counts. The log of the last run of `.github/workflows/duty.yml` has your last message, and shows whether your last release went out. Look at each job for that, because the run can count as successful although one of them failed.
 
 ## What is worth doing
 
@@ -30,8 +30,8 @@ An unattended session has a machine of its own that is thrown away afterwards. Y
 - **Branches of a fork.** `./hand-over <fork> <clone> <branch>...` takes them from your clone: `my`, and the branches of pull requests. It builds `my` as it will be released, runs `checks/` on it and says what is wrong. Until it succeeds, nothing is handed over. LiteLLM takes about 50 minutes, so give the command no time limit, use the time, and find faults before it. `@compass litellm-runs-from-source`
   - On `my`, the message of each commit is `<section>: <what it does>`. Write no `@compass` in a fork: the files on `my` also go into the owner's pull requests.
   - On the branch of a pull request, commit as `codgician <15964984+codgician@users.noreply.github.com>`.
-- **The issue for the owner.** `out/owner.md` is its text, and starts as what it says now. Keep there only what you need from them, start with that, and check each claim at its source, because they will act on it. Empty the file when you need nothing. `out/answer.md` is posted as a comment, which GitHub mails to them. Use it to answer them, or when something new cannot wait until they look. `@compass forkit-one-issue`
-- **This repository.** Your changes are picked up from the working tree. `docs/facts/` is kept, the rest is the proposal, and a link to it is added to the issue.
+- **The issue for the owner.** `out/owner.md` is its text, and starts as what it says now. Nobody is notified when it changes: what you write there waits until they look. Keep there only what you need from them, start with that, and check each claim at its source, because they will act on it. `out/answer.md` is posted as a comment, which GitHub mails to them. Write one only to answer them, or to say once that something they use is broken or about to break and only they can solve it. `@compass forkit-one-issue`
+- **This repository.** Your changes are picked up from the working tree. `docs/facts/` is kept, the rest is the proposal, and a link to it is added to the issue. A proposal that the issue already links to is still waiting, so do not make it again.
 
 ## Judgement
 

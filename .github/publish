@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# publish [--dry-run] FORK
+# publish [--dry-run | --overdue] FORK
 #
 # Publishes what `hand-over` has left in `out/` for a fork. It has the credentials, and therefore
 # runs nothing that it is given. With --dry-run it has none and only says what it would refuse.
+# With --overdue it only looks at the fork, and fails if upstream has been waiting for a week.
 # @compass publish-from-a-clean-machine
 set -euo pipefail
 
-dry_run=false
-if [ "$1" = --dry-run ]; then
-  dry_run=true
-  shift
-fi
+mode=
+case $1 in
+  --dry-run | --overdue)
+    mode=$1
+    shift
+    ;;
+esac
 fork=$1
 root=$(cd "$(dirname "$0")/.." && pwd)
 owner=15964984+codgician@users.noreply.github.com
@@ -72,6 +75,8 @@ publish() {
   echo "Published $1 of $fork: $commit"
 }
 
+[ "$mode" = --overdue ] || [ -e "$root/out/$fork.bundle" ] || exit 0
+
 tree=$(mktemp -d)
 trap 'rm -rf "$tree"' EXIT
 # Maintenance in the background would still write to the clone while it is being removed.
@@ -87,23 +92,7 @@ else
 fi
 git fetch --quiet --no-tags "$upstream" "+$ref:refs/upstream/followed"
 
-if [ -e "$root/out/$fork.bundle" ]; then
-  git fetch --quiet "$root/out/$fork.bundle" '+refs/heads/*:refs/new/*'
-  mapfile -t branches < <(git for-each-ref --format='%(refname:lstrip=2)' refs/new)
-  for branch in "${branches[@]}"; do
-    judge "$branch"
-  done
-  if ! $dry_run; then
-    # shellcheck disable=SC2016 # git expands it
-    git config credential.helper '!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f'
-    for branch in "${branches[@]}"; do
-      publish "$branch"
-    done
-  fi
-fi
-
-# An agent that finds nothing to do every day would otherwise go unnoticed.
-if ! $dry_run; then
+if [ "$mode" = --overdue ]; then
   waiting=$(git log --first-parent --format=%ct refs/upstream/followed --not origin/my | tail -n 1)
   # A release can be newer than all of its commits.
   if [ -n "$waiting" ] && [ "$follows" = 'latest release' ]; then
@@ -113,4 +102,17 @@ if ! $dry_run; then
     echo "Upstream of $fork has been waiting since $(date -u -d "@$waiting" +%F)."
     [ "$waiting" -gt "$(date -d '7 days ago' +%s)" ]
   fi
+  exit
 fi
+
+git fetch --quiet "$root/out/$fork.bundle" '+refs/heads/*:refs/new/*'
+mapfile -t branches < <(git for-each-ref --format='%(refname:lstrip=2)' refs/new)
+for branch in "${branches[@]}"; do
+  judge "$branch"
+done
+[ "$mode" != --dry-run ] || exit 0
+# shellcheck disable=SC2016 # git expands it
+git config credential.helper '!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f'
+for branch in "${branches[@]}"; do
+  publish "$branch"
+done

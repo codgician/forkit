@@ -13,6 +13,9 @@ on:
 
 permissions: {}
 
+env:
+  ISSUE: 22 # @compass forkit-one-issue
+
 defaults:
   run:
     shell: bash
@@ -25,6 +28,7 @@ jobs:
   # The agent's machine. Whatever happens on it, nothing gets out but `out/`.
   work:
     if: github.event_name != 'issue_comment' || github.event.comment.user.login == github.repository_owner
+    continue-on-error: ${{ github.event_name != 'issue_comment' }} # @compass quiet-unless-broken
     runs-on: ubuntu-24.04-arm # the architecture of the released image, @compass ubuntu-sudo-preserve-env
     timeout-minutes: 350
     permissions:
@@ -55,7 +59,7 @@ jobs:
           PI_CODING_AGENT_DIR: ${{ runner.temp }}/agent
         run: |
           mkdir out
-          gh api "repos/$GITHUB_REPOSITORY/issues" --jq '[.[] | select(.user.login == "github-actions[bot]")][0].body // empty' > out/owner.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '.body // empty' > out/owner.md
           # The inner sudo is for the groups of the user, of which Docker is one.
           sudo --preserve-env systemd-run --scope --quiet --slice=agent.slice \
             sudo --preserve-env --user="$USER" env HOME="$HOME" PATH="$PATH" omp -p --no-title --max-time 5h --max-cost 20 \
@@ -96,6 +100,7 @@ jobs:
   publish:
     needs: work
     if: ${{ !cancelled() && needs.work.result != 'skipped' && github.ref == 'refs/heads/main' }}
+    continue-on-error: ${{ github.event_name != 'issue_comment' }} # @compass quiet-unless-broken
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -129,7 +134,7 @@ jobs:
             .github/publish "$fork" || failed+=("$fork")
           done
           if [ ${#failed[@]} -gt 0 ]; then
-            echo "::error::Not published, or waiting for a week: ${failed[*]}"
+            echo "::error::Not published: ${failed[*]}"
             exit 1
           fi
       # From here on the files are those of the agent, so none of them is run.
@@ -158,15 +163,9 @@ jobs:
           ASKED_IN: ${{ github.event.issue.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues" --jq '[.[] | select(.user.login == "github-actions[bot]")][0].number // empty')
-          if [ -s out/owner.md ] && [ -n "$issue" ]; then
-            gh issue edit "$issue" --body-file out/owner.md
-          elif [ -s out/owner.md ] || { [ -s out/answer.md ] && [ -z "$ASKED_IN$issue" ]; }; then
-            issue=$(gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title 'What I need from you' --body-file out/owner.md)
+          if [ -e out/owner.md ]; then
+            gh issue edit "$ISSUE" --body-file out/owner.md
           fi
           if [ -s out/answer.md ]; then
-            gh issue comment "${ASKED_IN:-$issue}" --body-file out/answer.md
-          fi
-          if [ -e out/owner.md ] && [ ! -s out/owner.md ] && [ -n "$issue" ]; then
-            gh issue close "$issue"
+            gh issue comment "${ASKED_IN:-$ISSUE}" --body-file out/answer.md
           fi

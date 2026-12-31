@@ -1,0 +1,28 @@
+name: Overdue
+
+# When it fails, GitHub notifies the owner. @compass forkit-one-issue
+on:
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  overdue:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Look for forks that are a week behind
+        run: |
+          overdue=()
+          for fork in $(jq -r 'keys[]' forks.json); do
+            .github/publish --overdue "$fork" || overdue+=("$fork")
+          done
+          if [ ${#overdue[@]} -gt 0 ]; then
+            echo "::error::Upstream has been waiting for a week, or cannot be reached: ${overdue[*]}"
+            exit 1
+          fi

@@ -11,7 +11,7 @@ flowchart LR
     P["docs/specs: what each patch is for"] --> S["Session: move the patches, resolve conflicts, build, check, fix"]
     S --> U["Publish, on a clean machine that runs nothing it is given"]
     U --> F["my, images, my pull requests"]
-    U --> I["One issue: what it needs from me"]
+    U --> I["One issue: what waits for me"]
     I -. "my answer starts a session" .-> S
 ```
 
@@ -26,9 +26,9 @@ flowchart LR
 - **Drop a patch:** delete its section.
 - **Add a fork:** add it to `forks.json`, say in `docs/specs/forkit.md` where you use it, and write a file for it in `docs/specs`.
 - **Change a model or the job:** [`exam.md`](harness/exam.md) shows whether it does better.
-- **Anything else:** comment in the issue, or run the workflow with a sentence.
+- **Anything else:** comment in [the issue](https://github.com/codgician/forkit/issues/22), or run the workflow with a sentence.
 
-If only the publishing failed, re-run the failed job. For a week it still has what the session handed over.
+If only the publishing failed, re-run the job `publish`. For a week it still has what the session handed over.
 
 ## Going back
 
