@@ -18,7 +18,7 @@ In upstream, `/v1/responses` asks the provider for the public name instead. The 
 
 ## litellm-owner-hooks
 
-The owner pays for subscriptions to Claude and to Google's AI, and the gateway uses them before APIs that charge for each token. Three files that serenitea-pot mounts into the container do that: `claude_oauth_hook.py`, `google_ai_plan_provider.py` and `antigravity_provider.py`. They import LiteLLM modules by path, so a release in which these have moved takes the subscriptions away.
+The owner pays for subscriptions to Claude and to Google's AI, and the gateway uses them before APIs that charge for each token. Two files that serenitea-pot mounts into the container do that: `claude_oauth_hook.py` and `google_ai_plan_provider.py`. They import LiteLLM modules by path, so a release in which these have moved takes the subscriptions away.
 
 This needs no patch today. When upstream moves what they import, one bridges the gap until the hooks are adapted in serenitea-pot.
 
