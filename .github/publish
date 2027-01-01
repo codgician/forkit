@@ -36,12 +36,12 @@ judge() {
   local old=refs/remotes/origin/$1 new=refs/new/$1 known=(--glob='refs/upstream/*') found
   git rev-parse --quiet --verify "$old" > /dev/null || refuse "it has no branch $1."
   if [ "$1" = my ]; then
-    # @compass my-branch
+    # Everything on `my` has its reason on file. @compass my-branch
     found=$(git log --format=%s "$new" --not "${known[@]}" | cut -d: -f1 | sort -u |
       comm -23 - <(sed -n 's/^## //p' "$root/docs/specs/$fork.md" | sort))
     [ -z "$found" ] || refuse "docs/specs/$fork.md has no section for these commits: ${found//$'\n'/, }"
   else
-    # @compass pull-request-upkeep
+    # What reviewers have read stays, and the commits are the owner's. @compass pull-request-upkeep
     git fetch --quiet --no-tags "$upstream" +HEAD:refs/upstream/HEAD
     git merge-base --is-ancestor "$old" "$new" || refuse "$1 has to contain what is published in it."
     known+=("$old")

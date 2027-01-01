@@ -1,4 +1,4 @@
-# @compass unicorn-on-arm64
+# Not 24.04: its Unicorn 2.0 hangs in these checks on arm64.
 FROM ubuntu:26.04
 
 RUN apt-get update \

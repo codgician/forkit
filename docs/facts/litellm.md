@@ -1,19 +1,5 @@
 # LiteLLM
 
-## litellm-contributor-license
-
-Pull requests to LiteLLM have a check, `license/cla`, that passes when all their committers have signed its contributor license agreement.
-
-- Context: 2026-12-29; pull requests to BerriAI/litellm
-- Evidence: https://github.com/BerriAI/litellm/pull/56284#issuecomment-7669425335
-
-## litellm-proof-of-fix
-
-LiteLLM wants a pull request to show the same requests against the real provider before and after the change, at the newest commit that changes product code. The description has to follow the commits, and says which test assertions the change deletes or loosens, and why. So a new fix makes the description and its proof outdated. A comment has at most 25 words.
-
-- Context: 2026-12-30; pull requests to BerriAI/litellm
-- Evidence: `AGENTS.md` and `.github/PULL_REQUEST_TEMPLATE/general.md` in BerriAI/litellm at 4524e64c55
-
 ## litellm-real-anthropic
 
 `https://dendro.codgician.me/anthropic` hands requests on to `https://api.anthropic.com` as they are, so it can prove a fix on the real API: it goes into `ANTHROPIC_API_BASE`, and the gateway's key into `ANTHROPIC_API_KEY`. The other paths of the gateway resolve the names of models first, which hides a wrong one. The owner pays for each token there, so use a small model.

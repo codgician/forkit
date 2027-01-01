@@ -14,7 +14,7 @@ on:
 permissions: {}
 
 env:
-  ISSUE: 22 # @compass forkit-one-issue
+  ISSUE: 22 # The only one that the owner has to look at. @compass forkit-one-issue
 
 defaults:
   run:
@@ -28,8 +28,12 @@ jobs:
   # The agent's machine. Whatever happens on it, nothing gets out but `out/`.
   work:
     if: github.event_name != 'issue_comment' || github.event.comment.user.login == github.repository_owner
-    continue-on-error: ${{ github.event_name != 'issue_comment' }} # @compass quiet-unless-broken
-    runs-on: ubuntu-24.04-arm # the architecture of the released image, @compass ubuntu-sudo-preserve-env
+    # A daily round that fails sends no mail: a run in which only such jobs have failed counts as
+    # successful. @compass quiet-unless-broken
+    continue-on-error: ${{ github.event_name != 'issue_comment' }}
+    # The architecture of the released image. Not 26.04: its sudo ignores a bare `--preserve-env`,
+    # through which "Work" gets its credentials.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 350
     permissions:
       actions: read
@@ -96,11 +100,13 @@ jobs:
           compression-level: 0 # the images are compressed
           retention-days: 7
 
+  # Has the credentials, and therefore runs nothing that the agent has made.
   # @compass publish-from-a-clean-machine
   publish:
     needs: work
+    # With `continue-on-error`, a `work` that has failed counts as `success` here.
     if: ${{ !cancelled() && needs.work.result != 'skipped' && github.ref == 'refs/heads/main' }}
-    continue-on-error: ${{ github.event_name != 'issue_comment' }} # @compass quiet-unless-broken
+    continue-on-error: ${{ github.event_name != 'issue_comment' }} # Sends no mail either. @compass quiet-unless-broken
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -143,7 +149,7 @@ jobs:
         run: |
           git config user.name 'galactic-batter[bot]'
           git config user.email '304539431+galactic-batter[bot]@users.noreply.github.com'
-          # @compass agent-writes-facts
+          # Facts are kept without asking the owner. @compass agent-writes-facts
           git apply --index --allow-empty --include='docs/facts/*' out/forkit.patch
           if ! git diff --cached --quiet; then
             git commit --quiet --message "facts: what the last session learned"
@@ -156,7 +162,7 @@ jobs:
             git push --quiet origin "HEAD:refs/heads/proposal-$GITHUB_RUN_ID"
             printf '\n\nProposed changes to this repository: %s/%s/compare/proposal-%s?expand=1\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> out/owner.md
           fi
-      # @compass forkit-one-issue
+      # GitHub notifies the owner of a comment, but not of a changed text. @compass forkit-one-issue
       - name: Tell the owner
         if: ${{ !cancelled() }}
         env:

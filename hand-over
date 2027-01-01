@@ -47,7 +47,8 @@ if git bundle list-heads "$new/out/$fork.bundle" refs/heads/my | grep --quiet .;
   image=$(about image)
   checks=$new/checks/$fork
   if [ -n "$image" ]; then
-    # @compass build-like-upstream
+    # Built as upstream does it, with its Dockerfile and compiler settings, although LiteLLM then
+    # takes about 50 minutes. Settings of our own would make a build that nobody upstream runs.
     what=("$image:my-${commit::8}")
     git -C "$clone" archive "$commit" | build --file "$(about dockerfile)" --tag "${what[0]}" \
       --label "org.opencontainers.image.revision=$commit" \
